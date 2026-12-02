@@ -1,5 +1,6 @@
 (ns credric.core-test
   (:require
+   [clojure.data.json :as json]
    [clojure.java.io :as io]
    [clojure.test :refer [deftest is testing use-fixtures]]
    [credric.core :as credric]
@@ -11,9 +12,10 @@
 (def model
   {:relations {[:docs/group :docs/member] #{[:id/user nil] [:docs/group :docs/member]}
                [:docs/folder :docs/editor] #{[:id/user nil] [:docs/group :docs/member]}
+               [:docs/folder :docs/parent] #{[:docs/folder nil]}
                [:docs/report :docs/parent] #{[:docs/folder nil]}}
    :permissions {[:docs/report :docs/edit] {:inherit #{:docs/parent}}
-                 [:docs/folder :docs/edit] {:direct #{:docs/editor}}}})
+                 [:docs/folder :docs/edit] {:direct #{:docs/editor} :inherit #{:docs/parent}}}})
 
 (def ^:dynamic *baseline* nil)
 (def ^:dynamic *tenant-file* nil)
@@ -271,3 +273,81 @@
       (let [history (credric/metadata-history tenant app {:target external :scope :app})]
         (is (= [{:docs/color "blue"} {}] (mapv #(get-in % [:metadata :label]) history)))
         (is (= [aya aya] (mapv #(get-in % [:transaction :actor]) history)))))))
+
+(defn- object-address [{:keys [type authority id]}]
+  [(subs (str type) 1) (json/write-str [authority id])])
+
+(defn- reachable-addresses [connection statement object]
+  (let [[kind-key object-ref] (object-address object)]
+    (into #{} (map (juxt :kind_key :object_ref))
+          (turso/query! connection [statement kind-key object-ref]))))
+
+(def ^:private ancestors-cte
+  "WITH RECURSIVE ancestors(kind_key, object_ref) AS (
+       VALUES (?, ?)
+       UNION
+       SELECT link.subject_kind_key, link.subject_ref
+         FROM ancestors a
+         JOIN relationship link
+           ON link.target_kind_key = a.kind_key AND link.target_ref = a.object_ref
+        WHERE link.authorization_model_id = (
+                SELECT id FROM authorization_model WHERE current_property_id IS NOT NULL
+              )
+          AND link.relation_key = 'docs/parent'
+          AND link.subject_relation_key = ''
+          AND link.current_property_id IS NOT NULL
+   )
+   SELECT kind_key, object_ref FROM ancestors")
+
+(def ^:private members-cte
+  "WITH RECURSIVE subjects(kind_key, object_ref, relation_key) AS (
+       VALUES (?, ?, 'docs/member')
+       UNION
+       SELECT link.subject_kind_key, link.subject_ref, link.subject_relation_key
+         FROM subjects s
+         JOIN relationship link
+           ON link.target_kind_key = s.kind_key AND link.target_ref = s.object_ref
+          AND link.relation_key = s.relation_key
+        WHERE s.relation_key <> ''
+          AND link.authorization_model_id = (
+                SELECT id FROM authorization_model WHERE current_property_id IS NOT NULL
+              )
+          AND link.current_property_id IS NOT NULL
+   )
+   SELECT kind_key, object_ref FROM subjects WHERE relation_key = ''")
+
+(deftest recursive-ctes-follow-active-parent-links-and-subject-sets
+  (with-open [tenant (open-tenant)
+              connection (turso/connect *tenant-file*)]
+    (let [root (assoc folder :id "root")
+          folder-parent (assoc parent :target folder :subject root)
+          parent-cycle (assoc parent :target root :subject folder)
+          nested-group {:target finance :relation :docs/member
+                        :subject nested :subject-relation :docs/member}
+          group-cycle (assoc nested-group :target nested :subject finance)
+          member (assoc membership :target nested)
+          root-grant (assoc grant :target root)]
+      (doseq [[key tuple] [["report-parent" parent]
+                           ["folder-parent" folder-parent]
+                           ["parent-cycle" parent-cycle]
+                           ["nested-group" nested-group]
+                           ["group-cycle" group-cycle]
+                           ["member" member]
+                           ["root-grant" root-grant]]]
+        (is (:changed? (credric/write! tenant actor (command :put tuple key)))))
+      (testing "the two recursive queries terminate on cycles and require no reference registration"
+        (is (= (set (map object-address [report folder root]))
+               (reachable-addresses connection ancestors-cte report)))
+        (is (= #{(object-address aya)}
+               (reachable-addresses connection members-cte finance)))
+        (is (empty? (turso/query! connection ["SELECT target_ref FROM metadata_target"])))
+        (is (= {:allowed true} (credric/check tenant query))))
+      (testing "revoking one parent edge or membership removes the inherited path"
+        (is (:changed? (credric/write! tenant actor (command :delete folder-parent "remove-parent"))))
+        (is (= (set (map object-address [report folder]))
+               (reachable-addresses connection ancestors-cte report)))
+        (is (= {:allowed false} (credric/check tenant query)))
+        (is (:changed? (credric/write! tenant actor (command :put folder-parent "restore-parent"))))
+        (is (:changed? (credric/write! tenant actor (command :delete member "remove-member"))))
+        (is (empty? (reachable-addresses connection members-cte finance)))
+        (is (= {:allowed false} (credric/check tenant query)))))))

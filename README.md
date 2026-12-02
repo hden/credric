@@ -61,7 +61,7 @@ The prototype is for trusted in-process use. The host authenticates the actor an
 
 ## Persistence and deployment
 
-The [authorization policy vocabulary](docs/vocabulary.md#authorization-rules) describes the contents of the current `authorization_model` table. The [database naming rules](docs/database-design.md) define atom, property, tombstone, and transaction records. The [SQL migrations](resources/migrations.edn) install the physical schema for one tenant DB, including metadata scoped to `system`, `user`, or `app`. Metadata is stored in property snapshots. An external reference can carry labels after explicit metadata registration.
+The [authorization policy vocabulary](docs/vocabulary.md#authorization) describes the contents of the current `authorization_model` table. The [database naming rules](docs/database-design.md) define atom, property, tombstone, and transaction records. The [SQL migrations](resources/migrations.edn) install the physical schema for one tenant DB, including metadata scoped to `system`, `user`, or `app`. Metadata is stored in property snapshots. An external reference can carry labels after explicit metadata registration.
 
 ### Conditional writes and metadata
 
@@ -102,7 +102,7 @@ The manifest and ledger follow [Duct's migration component](https://duct-framewo
 
 The embedded library reads the active policy and relationships from one Turso snapshot, then evaluates the graph in Clojure. The dedicated grant API, model publication API, REST server, and sync are later work. For table usage and column details, see the [generated tenant ERD](docs/db/README.md).
 
-Core integration tests copy a closed, checkpointed Turso database with a fixed initial policy into a temporary directory per test. They exercise persistence across reopen, concurrent retries through one handle, tenant separation, and rollback on a database write failure.
+Core integration tests copy a closed, checkpointed Turso database with a fixed initial policy into a temporary directory per test. They exercise persistence across reopen, concurrent retries through one handle, tenant separation, and rollback on a database write failure. A recursive CTE test traverses parent links and subject sets using the stored relationship tuples.
 
 ## Contributor checks
 
