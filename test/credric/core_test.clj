@@ -85,33 +85,37 @@
     (is (:changed? (credric/write! tenant actor (command :delete membership "remove"))))
     (is (= {:allowed false} (credric/check tenant query)))))
 
-(deftest replay-tombstones-and-generation
+(deftest replay-tombstones-and-property-cas
   (with-open [tenant (open-tenant)]
-    (let [put (command :put grant "grant")
-          first-result (credric/write! tenant actor put)]
+    (let [put (assoc (command :put grant "grant") :expected-property-id nil)
+          first-result (credric/write! tenant actor put)
+          property-id (:property-id first-result)
+          noop (assoc (command :put grant "already-present") :expected-property-id property-id)
+          revoked (command :delete grant "revoke")]
       (is (:changed? first-result))
       (is (re-matches #"[0-7][0-9A-HJKMNP-TV-Z]{25}" (:transaction-id first-result)))
-      (is (= {:changed? false :generation 1}
-             (credric/write! tenant actor (command :put grant "already-present"))))
-      (is (= :credric.error/generation-mismatch
-             (:credric.error/code
-               (credric/write! tenant actor
-                               (assoc put :idempotency-key "already-present-stale" :expected-generation 0)))))
-      (is (:changed? (credric/write! tenant actor (command :delete grant "revoke"))))
+      (is (re-matches #"[0-7][0-9A-HJKMNP-TV-Z]{25}" property-id))
+      (is (= {:changed? false :property-id property-id} (credric/write! tenant actor noop)))
+      (is (= :credric.error/property-mismatch
+             (:credric.error/code (credric/write! tenant actor (assoc put :idempotency-key "present-stale")))))
+      (is (= {:changed? true :property-id nil}
+             (dissoc (credric/write! tenant actor (assoc revoked :expected-property-id property-id))
+                     :transaction-id)))
       (is (= (assoc first-result :replayed? true) (credric/write! tenant actor put)))
-      (is (= {:changed? false :generation 1 :replayed? true}
-             (credric/write! tenant actor (command :put grant "already-present"))))
+      (is (= {:changed? false :property-id property-id :replayed? true}
+             (credric/write! tenant actor noop)))
       (is (= :credric.error/idempotency-key-reused
              (:credric.error/code (credric/write! tenant actor (assoc put :operation :delete)))))
-      (is (= :credric.error/generation-mismatch
-             (:credric.error/code
-               (credric/write! tenant actor
-                               (assoc put :idempotency-key "stale" :expected-generation 0)))))
+      (is (= :credric.error/property-mismatch
+             (:credric.error/code (credric/write! tenant actor (assoc noop :idempotency-key "revoked-stale")))))
       (let [history (credric/history tenant grant)]
         (is (= [:attributes :tombstone] (mapv :kind history)))
+        (is (= property-id (:id (first history))))
+        (is (string? (:guarded-by-property-id (first history))))
         (is (every? #(re-matches #"[0-7][0-9A-HJKMNP-TV-Z]{25}" (:id %)) history))
         (is (every? #(not= (:id %) (:transaction-id %)) history))
-        (is (= [aya aya] (mapv #(get-in % [:transaction :actor]) history)))))))
+        (is (= [aya aya] (mapv #(get-in % [:transaction :actor]) history))))
+      (is (:changed? (credric/write! tenant actor (assoc put :idempotency-key "regrant")))))))
 
 (deftest cycle-and-input-errors
   (with-open [tenant (open-tenant)]
@@ -195,7 +199,7 @@
       (is (= {:allowed false} (credric/check tenant query)))
       (is (= (assoc first-result :replayed? true) (credric/write! tenant caller put)))
       (let [history (credric/history tenant membership)]
-        (is (= [[1 :attributes] [2 :tombstone]] (mapv (juxt :generation :kind) history)))
+        (is (= [:attributes :tombstone] (mapv :kind history)))
         (is (= [caller caller] (mapv #(select-keys (:transaction %) [:actor :client]) history)))))))
 
 (deftest failure-rolls-back-the-transaction-and-can-be-retried
@@ -212,6 +216,51 @@
       (is (empty? (turso/query! connection ["SELECT id FROM \"transaction\" WHERE idempotency_key = 'retry'"])))
       (turso/execute! connection ["DROP TRIGGER fail_head"]))
     (with-open [tenant (open-tenant)]
-      (is (= {:changed? true :generation 1}
-             (select-keys (credric/write! tenant actor put) [:changed? :generation])))
+      (is (:changed? (credric/write! tenant actor put)))
       (is (= 1 (count (credric/history tenant membership)))))))
+
+(deftest metadata-is-part-of-state-and-external-addresses-are-optional
+  (let [app {:actor aya :client (ref-value :id/service "apps.example" "import")}
+        other-app (assoc-in app [:client :id] "other")
+        external {:kind :resource :ref report}
+        relationship {:kind :relationship :relationship membership}
+        role {:kind :role :object-kind-key :docs/folder :key :docs/editor}
+        permission {:kind :permission :object-kind-key :docs/report :key :docs/edit}
+        filter-spec {:scope :app :property-kind :label :key :docs/color :value "blue"}
+        patch {:scope :app :property-kind :label :set {:docs/color "blue"}}
+        write-on (fn [tenant target id]
+                   (credric/patch-metadata! tenant app (assoc patch :target target :idempotency-key id)))
+        metadata-on (fn [tenant target]
+                      (credric/get-metadata tenant app {:target target :scope :app}))]
+    (with-open [tenant (open-tenant)]
+      (let [external-outcome (write-on tenant external "annotate-report")]
+        (is (:changed? external-outcome))
+        (is (= (assoc external-outcome :replayed? true)
+               (write-on tenant external "annotate-report"))))
+      (is (= [external] (credric/list-metadata tenant app (assoc filter-spec :kind :resource))))
+      (is (empty? (credric/list-metadata tenant other-app (assoc filter-spec :kind :resource))))
+      (is (= :credric.error/metadata-target-not-found
+             (:credric.error/code (write-on tenant relationship "missing-rel"))))
+      (let [grant-result (credric/write! tenant actor (command :put membership "member"))
+            guard (:guarded-by-property-id (first (credric/history tenant membership)))]
+        (is (:changed? (write-on tenant relationship "annotate-rel")))
+        (is (not= (:property-id grant-result) (:property-id (metadata-on tenant relationship))))
+        (is (= [guard guard] (mapv :guarded-by-property-id (credric/history tenant membership)))))
+      (doseq [[target token] [[role "role"] [permission "permission"] [{:kind :tenant} "tenant"]
+                              [{:kind :authorization-model} "model"]]]
+        (is (:changed? (write-on tenant target token)))
+        (is (= [target] (credric/list-metadata tenant app (assoc filter-spec :kind (:kind target))))))
+      (is (= :credric.error/property-mismatch
+             (:credric.error/code
+               (credric/patch-metadata! tenant app (assoc patch :target external :expected-property-id nil
+                                                     :idempotency-key "stale-annotation"))))))
+    (with-open [tenant (open-tenant)]
+      (is (= "blue" (get-in (metadata-on tenant external) [:metadata :label :docs/color])))
+      (is (:changed? (credric/patch-metadata! tenant app (-> patch
+                                                           (dissoc :set)
+                                                           (assoc :target external :remove [:docs/color]
+                                                                  :idempotency-key "remove-color")))))
+      (is (empty? (credric/list-metadata tenant app (assoc filter-spec :kind :resource))))
+      (let [history (credric/metadata-history tenant app {:target external :scope :app})]
+        (is (= [{:docs/color "blue"} {}] (mapv #(get-in % [:metadata :label]) history)))
+        (is (= [aya aya] (mapv #(get-in % [:transaction :actor]) history)))))))

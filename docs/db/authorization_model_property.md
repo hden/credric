@@ -8,7 +8,7 @@ Immutable policy definition read by the authorization evaluator.
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE authorization_model_property (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), revision INTEGER NOT NULL, definition_json TEXT NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id), UNIQUE (authorization_model_id, id), UNIQUE (authorization_model_id, revision))
+CREATE TABLE authorization_model_property (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), definition_json TEXT NOT NULL, metadata_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(metadata_json)), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id), UNIQUE (authorization_model_id, id))
 ```
 
 </details>
@@ -17,22 +17,22 @@ CREATE TABLE authorization_model_property (id TEXT PRIMARY KEY NOT NULL, authori
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| authorization_model_id | TEXT |  | false | [authorization_model](authorization_model.md) [authorization_model_activation](authorization_model_activation.md) | [authorization_model](authorization_model.md) |  |
+| authorization_model_id | TEXT |  | false | [authorization_model](authorization_model.md) [relationship_property](relationship_property.md) | [authorization_model](authorization_model.md) |  |
 | created_at | TEXT |  | false |  |  |  |
 | created_by_transaction_id | TEXT |  | false |  | [transaction](transaction.md) |  |
 | definition_json | TEXT |  | false |  |  | Relation declarations and permission rules in a JSON object. |
-| id | TEXT |  | false | [authorization_model](authorization_model.md) [authorization_model_activation](authorization_model_activation.md) |  |  |
-| revision | INTEGER |  | false |  |  |  |
+| id | TEXT |  | false | [authorization_model](authorization_model.md) [relationship_property](relationship_property.md) |  |  |
+| metadata_json | TEXT | '[]' | false |  |  |  |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
+| - | CHECK | CHECK (json_valid(metadata_json)) |
 | - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | - (Foreign key ID: 1) | FOREIGN KEY | FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | sqlite_autoindex_authorization_model_property_1 | PRIMARY KEY | PRIMARY KEY (id) |
 | sqlite_autoindex_authorization_model_property_2 | UNIQUE | UNIQUE (authorization_model_id, id) |
-| sqlite_autoindex_authorization_model_property_3 | UNIQUE | UNIQUE (authorization_model_id, revision) |
 
 ## Indexes
 
@@ -40,7 +40,6 @@ CREATE TABLE authorization_model_property (id TEXT PRIMARY KEY NOT NULL, authori
 | ---- | ---------- |
 | sqlite_autoindex_authorization_model_property_1 | PRIMARY KEY (id) |
 | sqlite_autoindex_authorization_model_property_2 | UNIQUE (authorization_model_id, id) |
-| sqlite_autoindex_authorization_model_property_3 | UNIQUE (authorization_model_id, revision) |
 
 ## Relations
 
@@ -49,7 +48,7 @@ erDiagram
 
 "authorization_model_property" }o--|| "authorization_model" : "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "authorization_model" }o--o| "authorization_model_property" : "FOREIGN KEY (id, current_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"authorization_model_activation" }o--|| "authorization_model_property" : "FOREIGN KEY (authorization_model_id, authorization_model_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship_property" }o--o| "authorization_model_property" : "FOREIGN KEY (authorization_model_id, guarded_by_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "authorization_model_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
 "authorization_model_property" {
@@ -58,32 +57,33 @@ erDiagram
   TEXT created_by_transaction_id FK
   TEXT definition_json
   TEXT id PK
-  INTEGER revision
+  TEXT metadata_json
 }
 "authorization_model" {
   TEXT created_at
   TEXT current_property_id FK
-  INTEGER generation
   TEXT id PK
 }
-"authorization_model_activation" {
+"relationship_property" {
   TEXT authorization_model_id FK
-  TEXT authorization_model_property_id FK
   TEXT created_at
   TEXT created_by_transaction_id FK
-  INTEGER generation
+  TEXT guarded_by_property_id FK
   TEXT id PK
+  TEXT metadata_json
+  TEXT relationship_id FK
 }
 "transaction" {
   TEXT actor_ref
   INTEGER changed
   TEXT client_ref
   TEXT created_at
-  INTEGER generation
   TEXT id PK
   TEXT idempotency_key
   TEXT intent_json
+  TEXT legacy_audit_json
   TEXT request_id
+  TEXT result_relationship_property_id FK
 }
 ```
 

@@ -2,13 +2,13 @@
 
 ## Description
 
-Immutable grant revision.
+Immutable granted state, including scoped metadata.
 
 <details>
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL REFERENCES relationship (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id), UNIQUE (relationship_id, id, revision), UNIQUE (relationship_id, revision))
+CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL, authorization_model_id TEXT NOT NULL, guarded_by_property_id TEXT, metadata_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(metadata_json)), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id), UNIQUE (relationship_id, id), FOREIGN KEY (relationship_id, authorization_model_id) REFERENCES relationship (id, authorization_model_id), FOREIGN KEY (authorization_model_id, guarded_by_property_id) REFERENCES authorization_model_property (authorization_model_id, id))
 ```
 
 </details>
@@ -17,69 +17,84 @@ CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_i
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+| authorization_model_id | TEXT |  | false |  | [authorization_model_property](authorization_model_property.md) [relationship](relationship.md) |  |
 | created_at | TEXT |  | false |  |  |  |
 | created_by_transaction_id | TEXT |  | false |  | [transaction](transaction.md) |  |
-| id | TEXT |  | false | [relationship](relationship.md) |  |  |
+| guarded_by_property_id | TEXT |  | true |  | [authorization_model_property](authorization_model_property.md) | Exact policy property that admitted the grant. Null for history imported without that evidence. |
+| id | TEXT |  | false | [relationship](relationship.md) [transaction](transaction.md) |  |  |
+| metadata_json | TEXT | '[]' | false |  |  |  |
 | relationship_id | TEXT |  | false | [relationship](relationship.md) | [relationship](relationship.md) |  |
-| revision | INTEGER |  | false | [relationship](relationship.md) |  |  |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
-| - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
-| - (Foreign key ID: 1) | FOREIGN KEY | FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
+| - | CHECK | CHECK (json_valid(metadata_json)) |
+| - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (authorization_model_id, guarded_by_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
+| - (Foreign key ID: 1) | FOREIGN KEY | FOREIGN KEY (relationship_id, authorization_model_id) REFERENCES relationship (id, authorization_model_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
+| - (Foreign key ID: 2) | FOREIGN KEY | FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | sqlite_autoindex_relationship_property_1 | PRIMARY KEY | PRIMARY KEY (id) |
-| sqlite_autoindex_relationship_property_2 | UNIQUE | UNIQUE (relationship_id, id, revision) |
-| sqlite_autoindex_relationship_property_3 | UNIQUE | UNIQUE (relationship_id, revision) |
+| sqlite_autoindex_relationship_property_2 | UNIQUE | UNIQUE (relationship_id, id) |
 
 ## Indexes
 
 | Name | Definition |
 | ---- | ---------- |
+| relationship_property_history | CREATE INDEX relationship_property_history ON relationship_property (relationship_id, created_at, id) |
 | sqlite_autoindex_relationship_property_1 | PRIMARY KEY (id) |
-| sqlite_autoindex_relationship_property_2 | UNIQUE (relationship_id, id, revision) |
-| sqlite_autoindex_relationship_property_3 | UNIQUE (relationship_id, revision) |
+| sqlite_autoindex_relationship_property_2 | UNIQUE (relationship_id, id) |
 
 ## Relations
 
 ```mermaid
 erDiagram
 
+"relationship_property" }o--o| "authorization_model_property" : "FOREIGN KEY (authorization_model_id, guarded_by_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship_property" }o--|| "relationship" : "FOREIGN KEY (relationship_id, authorization_model_id) REFERENCES relationship (id, authorization_model_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"relationship" }o--o| "relationship_property" : "FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"relationship_property" }o--|| "relationship" : "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship" }o--o| "relationship_property" : "FOREIGN KEY (id, current_property_id) REFERENCES relationship_property (relationship_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"transaction" }o--o| "relationship_property" : "FOREIGN KEY (result_relationship_property_id) REFERENCES relationship_property (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
 "relationship_property" {
+  TEXT authorization_model_id FK
   TEXT created_at
   TEXT created_by_transaction_id FK
+  TEXT guarded_by_property_id FK
   TEXT id PK
+  TEXT metadata_json
   TEXT relationship_id FK
-  INTEGER revision
+}
+"authorization_model_property" {
+  TEXT authorization_model_id FK
+  TEXT created_at
+  TEXT created_by_transaction_id FK
+  TEXT definition_json
+  TEXT id PK
+  TEXT metadata_json
+}
+"relationship" {
+  TEXT authorization_model_id FK
+  TEXT created_at
+  TEXT current_property_id FK
+  TEXT id PK
+  TEXT relation_key
+  TEXT subject_kind_key
+  TEXT subject_ref
+  TEXT subject_relation_key
+  TEXT target_kind_key
+  TEXT target_ref
 }
 "transaction" {
   TEXT actor_ref
   INTEGER changed
   TEXT client_ref
   TEXT created_at
-  INTEGER generation
   TEXT id PK
   TEXT idempotency_key
   TEXT intent_json
+  TEXT legacy_audit_json
   TEXT request_id
-}
-"relationship" {
-  TEXT authorization_model_id FK
-  TEXT created_at
-  TEXT current_property_id FK
-  INTEGER generation FK
-  TEXT id PK
-  TEXT relation_id
-  TEXT subject_ref
-  TEXT subject_relation_id
-  TEXT subject_type_id
-  TEXT target_ref
-  TEXT target_type_id
+  TEXT result_relationship_property_id FK
 }
 ```
 

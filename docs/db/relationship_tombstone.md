@@ -8,7 +8,7 @@ Immutable revoke revision.
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE relationship_tombstone (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL REFERENCES relationship (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id), UNIQUE (relationship_id, revision))
+CREATE TABLE relationship_tombstone (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL REFERENCES relationship (id), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id))
 ```
 
 </details>
@@ -21,7 +21,6 @@ CREATE TABLE relationship_tombstone (id TEXT PRIMARY KEY NOT NULL, relationship_
 | created_by_transaction_id | TEXT |  | false |  | [transaction](transaction.md) |  |
 | id | TEXT |  | false |  |  |  |
 | relationship_id | TEXT |  | false |  | [relationship](relationship.md) |  |
-| revision | INTEGER |  | false |  |  |  |
 
 ## Constraints
 
@@ -30,14 +29,13 @@ CREATE TABLE relationship_tombstone (id TEXT PRIMARY KEY NOT NULL, relationship_
 | - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | - (Foreign key ID: 1) | FOREIGN KEY | FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | sqlite_autoindex_relationship_tombstone_1 | PRIMARY KEY | PRIMARY KEY (id) |
-| sqlite_autoindex_relationship_tombstone_2 | UNIQUE | UNIQUE (relationship_id, revision) |
 
 ## Indexes
 
 | Name | Definition |
 | ---- | ---------- |
+| relationship_tombstone_history | CREATE INDEX relationship_tombstone_history ON relationship_tombstone (relationship_id, created_at, id) |
 | sqlite_autoindex_relationship_tombstone_1 | PRIMARY KEY (id) |
-| sqlite_autoindex_relationship_tombstone_2 | UNIQUE (relationship_id, revision) |
 
 ## Relations
 
@@ -52,31 +50,30 @@ erDiagram
   TEXT created_by_transaction_id FK
   TEXT id PK
   TEXT relationship_id FK
-  INTEGER revision
 }
 "transaction" {
   TEXT actor_ref
   INTEGER changed
   TEXT client_ref
   TEXT created_at
-  INTEGER generation
   TEXT id PK
   TEXT idempotency_key
   TEXT intent_json
+  TEXT legacy_audit_json
   TEXT request_id
+  TEXT result_relationship_property_id FK
 }
 "relationship" {
   TEXT authorization_model_id FK
   TEXT created_at
   TEXT current_property_id FK
-  INTEGER generation FK
   TEXT id PK
-  TEXT relation_id
+  TEXT relation_key
+  TEXT subject_kind_key
   TEXT subject_ref
-  TEXT subject_relation_id
-  TEXT subject_type_id
+  TEXT subject_relation_key
+  TEXT target_kind_key
   TEXT target_ref
-  TEXT target_type_id
 }
 ```
 

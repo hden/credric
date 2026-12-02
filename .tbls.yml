@@ -8,27 +8,26 @@ comments:
     tableComment: Immutable policy definition read by the authorization evaluator.
     columnComments:
       definition_json: Relation declarations and permission rules in a JSON object.
-  - table: authorization_model_activation
-    tableComment: Records the policy revision activated at bootstrap.
   - table: authorization_model_tombstone
     tableComment: Reserved for policy deletion.
-  - table: target_property
-    tableComment: Immutable changes to a target's scoped metadata. Changes from one command share a transaction.
-    columnComments:
-      target_ref: Credric ID or qualified external reference, interpreted according to target_kind.
-      owner_ref: Writer scope owner. The transaction records the actual actor and client.
-      value_json: SQL NULL removes the key. JSON null is a stored value.
-  - table: target_property_current
-    tableComment: Derived view of the latest visible value of each key before caller-specific access filtering.
+  - table: external_annotation
+    tableComment: Optional local annotation address. Resource and principal references work without this row.
+  - table: external_annotation_property
+    tableComment: Immutable snapshot of scoped metadata for an external reference.
+  - table: tenant_property
+    tableComment: Immutable snapshot of tenant properties.
   - table: relationship
     tableComment: Stable tuple and its current state. External references require no master rows.
     columnComments:
       current_property_id: Null when a relationship has been revoked.
-      generation: Advances on each effective grant or revoke.
+      target_kind_key: Qualified name declared in the authorization model.
+      subject_kind_key: Qualified name declared in the authorization model.
       target_ref: JSON pair of external authority and ID.
       subject_ref: JSON pair of external authority and ID.
   - table: relationship_property
-    tableComment: Immutable grant revision.
+    tableComment: Immutable granted state, including scoped metadata.
+    columnComments:
+      guarded_by_property_id: Exact policy property that admitted the grant. Null for history imported without that evidence.
   - table: relationship_tombstone
     tableComment: Immutable revoke revision.
   - table: transaction

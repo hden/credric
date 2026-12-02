@@ -8,7 +8,7 @@ Policy atom. The embedded library bootstraps one active policy per tenant.
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE authorization_model (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, FOREIGN KEY (id, current_property_id) REFERENCES authorization_model_property (authorization_model_id, id))
+CREATE TABLE authorization_model (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, current_property_id TEXT, FOREIGN KEY (id, current_property_id) REFERENCES authorization_model_property (authorization_model_id, id))
 ```
 
 </details>
@@ -19,8 +19,7 @@ CREATE TABLE authorization_model (id TEXT PRIMARY KEY NOT NULL, created_at TEXT,
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
 | created_at | TEXT |  | true |  |  |  |
 | current_property_id | TEXT |  | true |  | [authorization_model_property](authorization_model_property.md) |  |
-| generation | INTEGER | 0 | false |  |  |  |
-| id | TEXT |  | false | [authorization_model_activation](authorization_model_activation.md) [authorization_model_property](authorization_model_property.md) [authorization_model_tombstone](authorization_model_tombstone.md) [relationship](relationship.md) | [authorization_model_property](authorization_model_property.md) |  |
+| id | TEXT |  | false | [authorization_model_property](authorization_model_property.md) [authorization_model_tombstone](authorization_model_tombstone.md) [relationship](relationship.md) | [authorization_model_property](authorization_model_property.md) |  |
 
 ## Constraints
 
@@ -41,7 +40,6 @@ CREATE TABLE authorization_model (id TEXT PRIMARY KEY NOT NULL, created_at TEXT,
 erDiagram
 
 "authorization_model" }o--o| "authorization_model_property" : "FOREIGN KEY (id, current_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"authorization_model_activation" }o--|| "authorization_model" : "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "authorization_model_property" }o--|| "authorization_model" : "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "authorization_model_tombstone" }o--|| "authorization_model" : "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship" }o--|| "authorization_model" : "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
@@ -49,7 +47,6 @@ erDiagram
 "authorization_model" {
   TEXT created_at
   TEXT current_property_id FK
-  INTEGER generation
   TEXT id PK
 }
 "authorization_model_property" {
@@ -58,35 +55,25 @@ erDiagram
   TEXT created_by_transaction_id FK
   TEXT definition_json
   TEXT id PK
-  INTEGER revision
-}
-"authorization_model_activation" {
-  TEXT authorization_model_id FK
-  TEXT authorization_model_property_id FK
-  TEXT created_at
-  TEXT created_by_transaction_id FK
-  INTEGER generation
-  TEXT id PK
+  TEXT metadata_json
 }
 "authorization_model_tombstone" {
   TEXT authorization_model_id FK
   TEXT created_at
   TEXT created_by_transaction_id FK
   TEXT id PK
-  INTEGER revision
 }
 "relationship" {
   TEXT authorization_model_id FK
   TEXT created_at
   TEXT current_property_id FK
-  INTEGER generation FK
   TEXT id PK
-  TEXT relation_id
+  TEXT relation_key
+  TEXT subject_kind_key
   TEXT subject_ref
-  TEXT subject_relation_id
-  TEXT subject_type_id
+  TEXT subject_relation_key
+  TEXT target_kind_key
   TEXT target_ref
-  TEXT target_type_id
 }
 ```
 

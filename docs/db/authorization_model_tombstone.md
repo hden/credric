@@ -8,7 +8,7 @@ Reserved for policy deletion.
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE authorization_model_tombstone (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id), UNIQUE (authorization_model_id, revision))
+CREATE TABLE authorization_model_tombstone (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id))
 ```
 
 </details>
@@ -21,7 +21,6 @@ CREATE TABLE authorization_model_tombstone (id TEXT PRIMARY KEY NOT NULL, author
 | created_at | TEXT |  | false |  |  |  |
 | created_by_transaction_id | TEXT |  | false |  | [transaction](transaction.md) |  |
 | id | TEXT |  | false |  |  |  |
-| revision | INTEGER |  | false |  |  |  |
 
 ## Constraints
 
@@ -30,14 +29,12 @@ CREATE TABLE authorization_model_tombstone (id TEXT PRIMARY KEY NOT NULL, author
 | - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | - (Foreign key ID: 1) | FOREIGN KEY | FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | sqlite_autoindex_authorization_model_tombstone_1 | PRIMARY KEY | PRIMARY KEY (id) |
-| sqlite_autoindex_authorization_model_tombstone_2 | UNIQUE | UNIQUE (authorization_model_id, revision) |
 
 ## Indexes
 
 | Name | Definition |
 | ---- | ---------- |
 | sqlite_autoindex_authorization_model_tombstone_1 | PRIMARY KEY (id) |
-| sqlite_autoindex_authorization_model_tombstone_2 | UNIQUE (authorization_model_id, revision) |
 
 ## Relations
 
@@ -52,12 +49,10 @@ erDiagram
   TEXT created_at
   TEXT created_by_transaction_id FK
   TEXT id PK
-  INTEGER revision
 }
 "authorization_model" {
   TEXT created_at
   TEXT current_property_id FK
-  INTEGER generation
   TEXT id PK
 }
 "transaction" {
@@ -65,11 +60,12 @@ erDiagram
   INTEGER changed
   TEXT client_ref
   TEXT created_at
-  INTEGER generation
   TEXT id PK
   TEXT idempotency_key
   TEXT intent_json
+  TEXT legacy_audit_json
   TEXT request_id
+  TEXT result_relationship_property_id FK
 }
 ```
 

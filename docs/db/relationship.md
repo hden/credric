@@ -8,7 +8,7 @@ Stable tuple and its current state. External references require no master rows.
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), target_type_id TEXT NOT NULL, target_ref TEXT NOT NULL, relation_id TEXT NOT NULL, subject_type_id TEXT NOT NULL, subject_ref TEXT NOT NULL, subject_relation_id TEXT NOT NULL DEFAULT '', UNIQUE (authorization_model_id, target_type_id, target_ref, relation_id, subject_type_id, subject_ref, subject_relation_id), FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision))
+CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), target_kind_key TEXT NOT NULL, target_ref TEXT NOT NULL, relation_key TEXT NOT NULL, subject_kind_key TEXT NOT NULL, subject_ref TEXT NOT NULL, subject_relation_key TEXT NOT NULL DEFAULT '', created_at TEXT, current_property_id TEXT, UNIQUE (authorization_model_id, target_kind_key, target_ref, relation_key, subject_kind_key, subject_ref, subject_relation_key), UNIQUE (id, authorization_model_id), FOREIGN KEY (id, current_property_id) REFERENCES relationship_property (relationship_id, id))
 ```
 
 </details>
@@ -17,35 +17,36 @@ CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, genera
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| authorization_model_id | TEXT |  | false |  | [authorization_model](authorization_model.md) |  |
+| authorization_model_id | TEXT |  | false | [relationship_property](relationship_property.md) | [authorization_model](authorization_model.md) |  |
 | created_at | TEXT |  | true |  |  |  |
 | current_property_id | TEXT |  | true |  | [relationship_property](relationship_property.md) | Null when a relationship has been revoked. |
-| generation | INTEGER | 0 | false |  | [relationship_property](relationship_property.md) | Advances on each effective grant or revoke. |
 | id | TEXT |  | false | [relationship_property](relationship_property.md) [relationship_tombstone](relationship_tombstone.md) | [relationship_property](relationship_property.md) |  |
-| relation_id | TEXT |  | false |  |  |  |
+| relation_key | TEXT |  | false |  |  |  |
+| subject_kind_key | TEXT |  | false |  |  | Qualified name declared in the authorization model. |
 | subject_ref | TEXT |  | false |  |  | JSON pair of external authority and ID. |
-| subject_relation_id | TEXT | '' | false |  |  |  |
-| subject_type_id | TEXT |  | false |  |  |  |
+| subject_relation_key | TEXT | '' | false |  |  |  |
+| target_kind_key | TEXT |  | false |  |  | Qualified name declared in the authorization model. |
 | target_ref | TEXT |  | false |  |  | JSON pair of external authority and ID. |
-| target_type_id | TEXT |  | false |  |  |  |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
-| - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
+| - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (id, current_property_id) REFERENCES relationship_property (relationship_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | - (Foreign key ID: 1) | FOREIGN KEY | FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | sqlite_autoindex_relationship_1 | PRIMARY KEY | PRIMARY KEY (id) |
-| sqlite_autoindex_relationship_2 | UNIQUE | UNIQUE (authorization_model_id, target_type_id, target_ref, relation_id, subject_type_id, subject_ref, subject_relation_id) |
+| sqlite_autoindex_relationship_2 | UNIQUE | UNIQUE (authorization_model_id, target_kind_key, target_ref, relation_key, subject_kind_key, subject_ref, subject_relation_key) |
+| sqlite_autoindex_relationship_3 | UNIQUE | UNIQUE (id, authorization_model_id) |
 
 ## Indexes
 
 | Name | Definition |
 | ---- | ---------- |
-| relationship_current_by_subject | CREATE INDEX relationship_current_by_subject ON relationship (authorization_model_id, subject_type_id, subject_ref, subject_relation_id) WHERE current_property_id IS NOT NULL |
-| relationship_current_by_target | CREATE INDEX relationship_current_by_target ON relationship (authorization_model_id, target_type_id, target_ref, relation_id) WHERE current_property_id IS NOT NULL |
+| relationship_current_by_subject | CREATE INDEX relationship_current_by_subject ON relationship (authorization_model_id, subject_kind_key, subject_ref, subject_relation_key) WHERE current_property_id IS NOT NULL |
+| relationship_current_by_target | CREATE INDEX relationship_current_by_target ON relationship (authorization_model_id, target_kind_key, target_ref, relation_key) WHERE current_property_id IS NOT NULL |
 | sqlite_autoindex_relationship_1 | PRIMARY KEY (id) |
-| sqlite_autoindex_relationship_2 | UNIQUE (authorization_model_id, target_type_id, target_ref, relation_id, subject_type_id, subject_ref, subject_relation_id) |
+| sqlite_autoindex_relationship_2 | UNIQUE (authorization_model_id, target_kind_key, target_ref, relation_key, subject_kind_key, subject_ref, subject_relation_key) |
+| sqlite_autoindex_relationship_3 | UNIQUE (id, authorization_model_id) |
 
 ## Relations
 
@@ -53,42 +54,41 @@ CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, genera
 erDiagram
 
 "relationship" }o--|| "authorization_model" : "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"relationship" }o--o| "relationship_property" : "FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"relationship_property" }o--|| "relationship" : "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship_property" }o--|| "relationship" : "FOREIGN KEY (relationship_id, authorization_model_id) REFERENCES relationship (id, authorization_model_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship" }o--o| "relationship_property" : "FOREIGN KEY (id, current_property_id) REFERENCES relationship_property (relationship_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_tombstone" }o--|| "relationship" : "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
 "relationship" {
   TEXT authorization_model_id FK
   TEXT created_at
   TEXT current_property_id FK
-  INTEGER generation FK
   TEXT id PK
-  TEXT relation_id
+  TEXT relation_key
+  TEXT subject_kind_key
   TEXT subject_ref
-  TEXT subject_relation_id
-  TEXT subject_type_id
+  TEXT subject_relation_key
+  TEXT target_kind_key
   TEXT target_ref
-  TEXT target_type_id
 }
 "authorization_model" {
   TEXT created_at
   TEXT current_property_id FK
-  INTEGER generation
   TEXT id PK
 }
 "relationship_property" {
+  TEXT authorization_model_id FK
   TEXT created_at
   TEXT created_by_transaction_id FK
+  TEXT guarded_by_property_id FK
   TEXT id PK
+  TEXT metadata_json
   TEXT relationship_id FK
-  INTEGER revision
 }
 "relationship_tombstone" {
   TEXT created_at
   TEXT created_by_transaction_id FK
   TEXT id PK
   TEXT relationship_id FK
-  INTEGER revision
 }
 ```
 
