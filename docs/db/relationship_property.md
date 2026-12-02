@@ -8,7 +8,7 @@ Immutable granted state, including scoped metadata.
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL, authorization_model_id TEXT NOT NULL, guarded_by_property_id TEXT, metadata_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(metadata_json)), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id), UNIQUE (relationship_id, id), FOREIGN KEY (relationship_id, authorization_model_id) REFERENCES relationship (id, authorization_model_id), FOREIGN KEY (authorization_model_id, guarded_by_property_id) REFERENCES authorization_model_property (authorization_model_id, id))
+CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL, authorization_model_id TEXT NOT NULL, guarded_by_property_id TEXT NOT NULL, metadata_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(metadata_json)), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id), UNIQUE (relationship_id, id), FOREIGN KEY (relationship_id, authorization_model_id) REFERENCES relationship (id, authorization_model_id), FOREIGN KEY (authorization_model_id, guarded_by_property_id) REFERENCES authorization_model_property (authorization_model_id, id))
 ```
 
 </details>
@@ -20,7 +20,7 @@ CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_i
 | authorization_model_id | TEXT |  | false |  | [authorization_model_property](authorization_model_property.md) [relationship](relationship.md) |  |
 | created_at | TEXT |  | false |  |  |  |
 | created_by_transaction_id | TEXT |  | false |  | [transaction](transaction.md) |  |
-| guarded_by_property_id | TEXT |  | true |  | [authorization_model_property](authorization_model_property.md) | Exact policy property that admitted the grant. Null for history imported without that evidence. |
+| guarded_by_property_id | TEXT |  | false |  | [authorization_model_property](authorization_model_property.md) | Exact policy property that admitted the grant. |
 | id | TEXT |  | false | [relationship](relationship.md) [transaction](transaction.md) |  |  |
 | metadata_json | TEXT | '[]' | false |  |  |  |
 | relationship_id | TEXT |  | false | [relationship](relationship.md) | [relationship](relationship.md) |  |
@@ -49,7 +49,7 @@ CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_i
 ```mermaid
 erDiagram
 
-"relationship_property" }o--o| "authorization_model_property" : "FOREIGN KEY (authorization_model_id, guarded_by_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship_property" }o--|| "authorization_model_property" : "FOREIGN KEY (authorization_model_id, guarded_by_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_property" }o--|| "relationship" : "FOREIGN KEY (relationship_id, authorization_model_id) REFERENCES relationship (id, authorization_model_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship" }o--o| "relationship_property" : "FOREIGN KEY (id, current_property_id) REFERENCES relationship_property (relationship_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
@@ -92,8 +92,6 @@ erDiagram
   TEXT id PK
   TEXT idempotency_key
   TEXT intent_json
-  TEXT legacy_audit_json
-  TEXT request_id
   TEXT result_relationship_property_id FK
 }
 ```

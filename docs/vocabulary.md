@@ -25,4 +25,4 @@ The SQL table `authorization_model` identifies an independently versioned set of
 
 Metadata is a property of its target. An API can attach a label to a principal, resource, role, relationship, or tenant. The `system`, `user`, and `app` scopes identify who controls a value. The key identifies which property is set, and the value can be versioned or removed.
 
-Metadata on a Credric-owned target belongs to its property snapshot. Credric can annotate an external reference directly. The reference remains usable without local properties. See [metadata storage](database-design.md#metadata).
+Metadata on a Credric-owned target belongs to its property snapshot. Register a resource or principal reference to attach metadata. The reference remains usable for authorization and relationship queries without registration. See [database design](database-design.md).

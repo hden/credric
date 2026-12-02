@@ -8,7 +8,7 @@ Policy atom. The embedded library bootstraps one active policy per tenant.
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE authorization_model (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, current_property_id TEXT, FOREIGN KEY (id, current_property_id) REFERENCES authorization_model_property (authorization_model_id, id))
+CREATE TABLE authorization_model (id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, current_property_id TEXT, FOREIGN KEY (id, current_property_id) REFERENCES authorization_model_property (authorization_model_id, id))
 ```
 
 </details>
@@ -17,7 +17,7 @@ CREATE TABLE authorization_model (id TEXT PRIMARY KEY NOT NULL, created_at TEXT,
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| created_at | TEXT |  | true |  |  |  |
+| created_at | TEXT |  | false |  |  |  |
 | current_property_id | TEXT |  | true |  | [authorization_model_property](authorization_model_property.md) |  |
 | id | TEXT |  | false | [authorization_model_property](authorization_model_property.md) [authorization_model_tombstone](authorization_model_tombstone.md) [relationship](relationship.md) | [authorization_model_property](authorization_model_property.md) |  |
 

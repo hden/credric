@@ -33,6 +33,17 @@
     (vector? value) (every? json-data? value)
     :else false))
 
+(defn parse-registration [valid-id? context input]
+  (let [actor (domain/parse-ref valid-id? (:actor context))
+        client (domain/parse-ref valid-id? (:client context))
+        target (parse-target valid-id? (:target input))
+        token (:idempotency-key input)]
+    (if (and (#{:resource :principal} (:kind target))
+             actor (or (nil? (:client context)) client) (valid-id? token))
+      {:actor actor :client client :target target :idempotency-key token}
+      (domain/anomaly :incorrect :invalid-reference-registration
+        "Registration requires a resource or principal reference, a caller and an idempotency key."))))
+
 (defn parse-patch [valid-id? context input]
   (let [{:keys [scope property-kind idempotency-key expected-property-id]} input
         target (parse-target valid-id? (:target input))

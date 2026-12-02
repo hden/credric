@@ -63,8 +63,6 @@ erDiagram
   TEXT id PK
   TEXT idempotency_key
   TEXT intent_json
-  TEXT legacy_audit_json
-  TEXT request_id
   TEXT result_relationship_property_id FK
 }
 ```

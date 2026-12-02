@@ -17,7 +17,6 @@
 
 (def ^:dynamic *baseline* nil)
 (def ^:dynamic *tenant-file* nil)
-(def ^:private tenant-id "example")
 
 (defn- with-temp-directory [f]
   (let [directory (.toFile (Files/createTempDirectory "credric-core-" (make-array FileAttribute 0)))]
@@ -31,7 +30,7 @@
   (with-temp-directory
     (fn [directory]
       (let [file (io/file directory "baseline.db")]
-        (with-open [_tenant (turso/open! file {:tenant-id tenant-id :model model})])
+        (with-open [_tenant (turso/open! file {:model model})])
         ;; Copy the database only after all writes have been checkpointed and it is closed.
         (with-open [connection (turso/connect file)]
           (turso/query! connection ["PRAGMA wal_checkpoint(TRUNCATE)"]))
@@ -50,7 +49,7 @@
 (use-fixtures :each with-tenant-copy)
 
 (defn- open-tenant []
-  (turso/open! *tenant-file* {:tenant-id tenant-id}))
+  (turso/open! *tenant-file*))
 
 (defn ref-value [type authority id]
   {:type type :authority authority :id id})
@@ -75,11 +74,14 @@
 (deftest inherited-permission-with-external-references
   (with-open [tenant (open-tenant)
               another-tenant (turso/open! (io/file (.getParentFile *tenant-file*) "other.db")
-                                          {:tenant-id "another" :model model})]
+                                          {:model model})]
     (is (= {:allowed false} (credric/check tenant query)))
     (doseq [[key tuple] [["member" membership] ["grant" grant] ["parent" parent]]]
       (is (:changed? (credric/write! tenant actor (command :put tuple key)))))
     (is (= {:allowed true} (credric/check tenant query)))
+    (is (= [:attributes] (mapv :kind (credric/history tenant membership))))
+    (with-open [connection (turso/connect *tenant-file*)]
+      (is (empty? (turso/query! connection ["SELECT target_ref FROM metadata_target"]))))
     (is (= {:allowed false} (credric/check another-tenant query)))
     (is (= {:allowed false} (credric/check tenant (assoc query :principal other-aya))))
     (is (:changed? (credric/write! tenant actor (command :delete membership "remove"))))
@@ -189,8 +191,6 @@
           (doseq [[key tuple] [["grant" grant] ["parent" parent]]]
             (is (:changed? (credric/write! tenant actor (command :put tuple key)))))
           (credric/write! tenant caller put))]
-    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"different tenant"
-                          (turso/open! *tenant-file* {:tenant-id "different"})))
     (with-open [tenant (open-tenant)]
       (is (= {:allowed true} (credric/check tenant query)))
       (is (= (assoc first-result :replayed? true) (credric/write! tenant caller put)))
@@ -219,7 +219,7 @@
       (is (:changed? (credric/write! tenant actor put)))
       (is (= 1 (count (credric/history tenant membership)))))))
 
-(deftest metadata-is-part-of-state-and-external-addresses-are-optional
+(deftest weak-references-require-explicit-registration-for-metadata
   (let [app {:actor aya :client (ref-value :id/service "apps.example" "import")}
         other-app (assoc-in app [:client :id] "other")
         external {:kind :resource :ref report}
@@ -233,6 +233,13 @@
         metadata-on (fn [tenant target]
                       (credric/get-metadata tenant app {:target target :scope :app}))]
     (with-open [tenant (open-tenant)]
+      (is (= :credric.error/metadata-target-not-found
+             (:credric.error/code (write-on tenant external "annotate-report"))))
+      (let [register {:target external :idempotency-key "register-report"}
+            accepted (credric/register-reference! tenant app register)]
+        (is (:changed? accepted))
+        (is (= (assoc accepted :replayed? true) (credric/register-reference! tenant app register)))
+        (is (false? (:changed? (credric/register-reference! tenant app (assoc register :idempotency-key "already-registered"))))))
       (let [external-outcome (write-on tenant external "annotate-report")]
         (is (:changed? external-outcome))
         (is (= (assoc external-outcome :replayed? true)

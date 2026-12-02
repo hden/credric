@@ -26,11 +26,11 @@ Open one embedded TursoDB file per tenant. `open!` applies the bundled migration
 (def report {:type :docs/report :authority "reports.example" :id "42"})
 (def grant {:target report :relation :docs/editor :subject aya})
 
-(with-open [tenant (turso/open! "acme.db" {:tenant-id "acme" :model model})]
+(with-open [tenant (turso/open! "acme.db" {:model model})]
   (credric/write! tenant {:actor aya}
                   {:operation :put :relationship grant :idempotency-key "grant-42"}))
 
-(with-open [tenant (turso/open! "acme.db" {:tenant-id "acme"})]
+(with-open [tenant (turso/open! "acme.db")]
   (credric/check tenant {:principal aya :resource report :permission :docs/edit})
   ;; => {:allowed true}
 
@@ -40,7 +40,7 @@ Open one embedded TursoDB file per tenant. `open!` applies the bundled migration
 ;; => the grant version and the revocation tombstone with their transactions
 ```
 
-Run the JVM with `--enable-native-access=ALL-UNNAMED` for the official Turso JDBC driver. Reuse the opened handle for requests to that tenant. The library checks the tenant ID on every open.
+Run the JVM with `--enable-native-access=ALL-UNNAMED` for the official Turso JDBC driver. Reuse the opened handle for requests to that tenant. The host routes each tenant to its own database.
 
 The prototype is for trusted in-process use. The host authenticates the actor and authorizes calls to the write and history APIs. The actor and client context must come from the host's authentication boundary. The principal passed to `check` is the subject of the requested decision.
 
@@ -61,7 +61,7 @@ The prototype is for trusted in-process use. The host authenticates the actor an
 
 ## Persistence and deployment
 
-The [authorization policy vocabulary](docs/vocabulary.md#authorization-rules) describes the contents of the current `authorization_model` table. The [database naming rules](docs/database-design.md) define atom, property, tombstone, and transaction records. The [SQL migrations](resources/migrations.edn) install the physical schema for one tenant DB, including metadata scoped to `system`, `user`, or `app`. Metadata is stored in property snapshots. An external reference can carry labels before it appears in a relationship.
+The [authorization policy vocabulary](docs/vocabulary.md#authorization-rules) describes the contents of the current `authorization_model` table. The [database naming rules](docs/database-design.md) define atom, property, tombstone, and transaction records. The [SQL migrations](resources/migrations.edn) install the physical schema for one tenant DB, including metadata scoped to `system`, `user`, or `app`. Metadata is stored in property snapshots. An external reference can carry labels after explicit metadata registration.
 
 ### Conditional writes and metadata
 
@@ -72,7 +72,8 @@ For a relationship write, use `:expected-property-id` with a property ULID or ex
              :client {:type :identity/service :authority "apps.example" :id "billing"}})
 (def target {:kind :resource :ref report})
 
-(with-open [tenant (turso/open! "acme.db" {:tenant-id "acme"})]
+(with-open [tenant (turso/open! "acme.db")]
+  (credric/register-reference! tenant caller {:target target :idempotency-key "register-report-42"})
   (credric/patch-metadata! tenant caller
                            {:target target :scope :app :property-kind :label
                             :set {:billing/cost-center "finance"}
@@ -86,7 +87,7 @@ For a relationship write, use `:expected-property-id` with a property ULID or ex
 
 ### Database migrations
 
-`credric.migrations/migrate!` takes capabilities for one database. The [ordered manifest](resources/migrations.edn) declares the shipped migrations. Inside the adapter's serialized write transaction, the migrator checks the applied IDs and SHA-256 checksums, runs the pending SQL, and records it in `schema_migration`. A rerun with the same manifest is a no-op. Edit the schema by appending a migration, using a line containing only `--;;` to delimit SQL statements.
+`credric.migrations/migrate!` takes capabilities for one database. The [ordered manifest](resources/migrations.edn) declares the initial schema. The squashed baseline requires a fresh database. The migration ledger rejects databases created by earlier draft schemas. Inside the adapter's serialized write transaction, the migrator checks the applied IDs and SHA-256 checksums, runs the pending SQL, and records it in `schema_migration`. A rerun with the same manifest is a no-op. Edit the schema by appending a migration, using a line containing only `--;;` to delimit SQL statements.
 
 Enable foreign-key enforcement on each database connection before beginning a migration. Standalone deployment should run the migrator at the tenant's commit authority before serving against the upgraded schema. In an embedded deployment, opening the database runs the migrator. Replicas receive schema changes through synchronization. The authorization model’s current property selects the rules used for checks and new grants.
 

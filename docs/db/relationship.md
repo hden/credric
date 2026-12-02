@@ -8,7 +8,7 @@ Stable tuple and its current state. External references require no master rows.
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), target_kind_key TEXT NOT NULL, target_ref TEXT NOT NULL, relation_key TEXT NOT NULL, subject_kind_key TEXT NOT NULL, subject_ref TEXT NOT NULL, subject_relation_key TEXT NOT NULL DEFAULT '', created_at TEXT, current_property_id TEXT, UNIQUE (authorization_model_id, target_kind_key, target_ref, relation_key, subject_kind_key, subject_ref, subject_relation_key), UNIQUE (id, authorization_model_id), FOREIGN KEY (id, current_property_id) REFERENCES relationship_property (relationship_id, id))
+CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), target_kind_key TEXT NOT NULL, target_ref TEXT NOT NULL, relation_key TEXT NOT NULL, subject_kind_key TEXT NOT NULL, subject_ref TEXT NOT NULL, subject_relation_key TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, current_property_id TEXT, UNIQUE (authorization_model_id, target_kind_key, target_ref, relation_key, subject_kind_key, subject_ref, subject_relation_key), UNIQUE (id, authorization_model_id), FOREIGN KEY (id, current_property_id) REFERENCES relationship_property (relationship_id, id))
 ```
 
 </details>
@@ -18,7 +18,7 @@ CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, authorization_model_id 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
 | authorization_model_id | TEXT |  | false | [relationship_property](relationship_property.md) | [authorization_model](authorization_model.md) |  |
-| created_at | TEXT |  | true |  |  |  |
+| created_at | TEXT |  | false |  |  |  |
 | current_property_id | TEXT |  | true |  | [relationship_property](relationship_property.md) | Null when a relationship has been revoked. |
 | id | TEXT |  | false | [relationship_property](relationship_property.md) [relationship_tombstone](relationship_tombstone.md) | [relationship_property](relationship_property.md) |  |
 | relation_key | TEXT |  | false |  |  |  |

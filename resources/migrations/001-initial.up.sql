@@ -1,127 +1,121 @@
-CREATE TABLE tenant (
-    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
-    tenant_id TEXT NOT NULL UNIQUE
-);
---;;
-
-CREATE TABLE operation_transaction (
-    transaction_id TEXT PRIMARY KEY NOT NULL,
+CREATE TABLE "transaction" (
+    id TEXT PRIMARY KEY NOT NULL,
+    created_at TEXT NOT NULL,
     actor_ref TEXT NOT NULL,
-    client_ref TEXT,
-    recorded_at TEXT NOT NULL,
-    request_id TEXT
+    client_ref TEXT NOT NULL DEFAULT '',
+    idempotency_key TEXT,
+    intent_json TEXT CHECK (intent_json IS NULL OR json_valid(intent_json)),
+    changed INTEGER NOT NULL CHECK (changed IN (0, 1)),
+    result_relationship_property_id TEXT REFERENCES relationship_property (id),
+    CHECK ((idempotency_key IS NULL) = (intent_json IS NULL)),
+    UNIQUE (actor_ref, client_ref, idempotency_key)
 );
 --;;
 
 CREATE TABLE authorization_model (
-    model_id TEXT PRIMARY KEY NOT NULL,
-    active_revision INTEGER,
-    generation INTEGER NOT NULL DEFAULT 0,
-    FOREIGN KEY (model_id, active_revision)
-        REFERENCES model_revision (model_id, revision)
+    id TEXT PRIMARY KEY NOT NULL,
+    created_at TEXT NOT NULL,
+    current_property_id TEXT,
+    FOREIGN KEY (id, current_property_id)
+        REFERENCES authorization_model_property (authorization_model_id, id)
 );
 --;;
 
-CREATE TABLE model_revision (
-    model_id TEXT NOT NULL REFERENCES authorization_model (model_id),
-    revision INTEGER NOT NULL,
+CREATE TABLE authorization_model_property (
+    id TEXT PRIMARY KEY NOT NULL,
+    authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id),
     definition_json TEXT NOT NULL,
-    transaction_id TEXT NOT NULL REFERENCES operation_transaction (transaction_id),
-    PRIMARY KEY (model_id, revision)
+    metadata_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(metadata_json)),
+    created_at TEXT NOT NULL,
+    created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id),
+    UNIQUE (authorization_model_id, id)
 );
 --;;
 
-CREATE TABLE model_activation (
-    model_id TEXT NOT NULL REFERENCES authorization_model (model_id),
-    generation INTEGER NOT NULL,
-    revision INTEGER NOT NULL,
-    transaction_id TEXT NOT NULL REFERENCES operation_transaction (transaction_id),
-    PRIMARY KEY (model_id, generation),
-    FOREIGN KEY (model_id, revision) REFERENCES model_revision (model_id, revision)
+CREATE TABLE authorization_model_tombstone (
+    id TEXT PRIMARY KEY NOT NULL,
+    authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id),
+    created_at TEXT NOT NULL,
+    created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id)
 );
 --;;
 
 CREATE TABLE relationship (
-    relationship_id TEXT PRIMARY KEY NOT NULL,
-    model_id TEXT NOT NULL REFERENCES authorization_model (model_id),
-    target_type TEXT NOT NULL,
+    id TEXT PRIMARY KEY NOT NULL,
+    authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id),
+    target_kind_key TEXT NOT NULL,
     target_ref TEXT NOT NULL,
-    relation_name TEXT NOT NULL,
-    subject_type TEXT NOT NULL,
+    relation_key TEXT NOT NULL,
+    subject_kind_key TEXT NOT NULL,
     subject_ref TEXT NOT NULL,
-    subject_relation TEXT NOT NULL DEFAULT '',
-    generation INTEGER NOT NULL DEFAULT 0,
-    current_generation INTEGER CHECK (current_generation = generation),
-    UNIQUE (model_id, target_type, target_ref, relation_name,
-            subject_type, subject_ref, subject_relation),
-    FOREIGN KEY (relationship_id, current_generation)
-        REFERENCES relationship_version (relationship_id, generation)
+    subject_relation_key TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    current_property_id TEXT,
+    UNIQUE (authorization_model_id, target_kind_key, target_ref, relation_key,
+            subject_kind_key, subject_ref, subject_relation_key),
+    UNIQUE (id, authorization_model_id),
+    FOREIGN KEY (id, current_property_id) REFERENCES relationship_property (relationship_id, id)
 );
 --;;
 
-CREATE TABLE relationship_version (
-    relationship_id TEXT NOT NULL REFERENCES relationship (relationship_id),
-    generation INTEGER NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('attributes', 'tombstone')),
-    transaction_id TEXT NOT NULL REFERENCES operation_transaction (transaction_id),
-    PRIMARY KEY (relationship_id, generation)
+CREATE TABLE relationship_property (
+    id TEXT PRIMARY KEY NOT NULL,
+    relationship_id TEXT NOT NULL,
+    authorization_model_id TEXT NOT NULL,
+    guarded_by_property_id TEXT NOT NULL,
+    metadata_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(metadata_json)),
+    created_at TEXT NOT NULL,
+    created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id),
+    UNIQUE (relationship_id, id),
+    FOREIGN KEY (relationship_id, authorization_model_id)
+        REFERENCES relationship (id, authorization_model_id),
+    FOREIGN KEY (authorization_model_id, guarded_by_property_id)
+        REFERENCES authorization_model_property (authorization_model_id, id)
 );
 --;;
 
-CREATE INDEX relationship_active_by_target
-    ON relationship (model_id, target_type, target_ref, relation_name)
-    WHERE current_generation IS NOT NULL;
+CREATE TABLE relationship_tombstone (
+    id TEXT PRIMARY KEY NOT NULL,
+    relationship_id TEXT NOT NULL REFERENCES relationship (id),
+    created_at TEXT NOT NULL,
+    created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id)
+);
 --;;
 
-CREATE INDEX relationship_active_by_subject
-    ON relationship (model_id, subject_type, subject_ref, subject_relation)
-    WHERE current_generation IS NOT NULL;
+CREATE INDEX relationship_current_by_target ON relationship
+    (authorization_model_id, target_kind_key, target_ref, relation_key)
+    WHERE current_property_id IS NOT NULL;
 --;;
 
-CREATE TABLE metadata_entry (
-    entry_id TEXT PRIMARY KEY NOT NULL,
+CREATE INDEX relationship_current_by_subject ON relationship
+    (authorization_model_id, subject_kind_key, subject_ref, subject_relation_key)
+    WHERE current_property_id IS NOT NULL;
+--;;
+
+CREATE INDEX relationship_property_history ON relationship_property (relationship_id, created_at, id);
+--;;
+
+CREATE INDEX relationship_tombstone_history ON relationship_tombstone (relationship_id, created_at, id);
+--;;
+
+CREATE TABLE metadata_target (
+    target_kind TEXT NOT NULL CHECK (target_kind IN ('tenant', 'resource', 'principal')),
+    target_ref TEXT NOT NULL,
+    current_property_id TEXT,
+    CHECK ((target_kind = 'tenant') = (target_ref = '')),
+    PRIMARY KEY (target_kind, target_ref),
+    FOREIGN KEY (target_kind, target_ref, current_property_id)
+        REFERENCES metadata_target_property (target_kind, target_ref, id)
+);
+--;;
+
+CREATE TABLE metadata_target_property (
+    id TEXT PRIMARY KEY NOT NULL,
     target_kind TEXT NOT NULL,
-    target_key TEXT NOT NULL,
-    scope TEXT NOT NULL CHECK (scope IN ('system', 'user', 'app')),
-    owner_key TEXT NOT NULL,
-    entry_kind TEXT NOT NULL CHECK (entry_kind IN ('label', 'attribute')),
-    key_name TEXT NOT NULL,
-    generation INTEGER NOT NULL DEFAULT 0,
-    current_generation INTEGER CHECK (current_generation = generation),
-    CHECK (scope <> 'system' OR owner_key = 'system'),
-    UNIQUE (target_kind, target_key, scope, owner_key, entry_kind, key_name),
-    FOREIGN KEY (entry_id, current_generation)
-        REFERENCES metadata_version (entry_id, generation)
+    target_ref TEXT NOT NULL,
+    metadata_json TEXT NOT NULL CHECK (json_valid(metadata_json)),
+    created_at TEXT NOT NULL,
+    created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id),
+    UNIQUE (target_kind, target_ref, id),
+    FOREIGN KEY (target_kind, target_ref) REFERENCES metadata_target (target_kind, target_ref)
 );
---;;
-
-CREATE TABLE metadata_version (
-    entry_id TEXT NOT NULL REFERENCES metadata_entry (entry_id),
-    generation INTEGER NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('attributes', 'tombstone')),
-    value_json TEXT,
-    transaction_id TEXT NOT NULL REFERENCES operation_transaction (transaction_id),
-    CHECK ((kind = 'attributes' AND value_json IS NOT NULL)
-        OR (kind = 'tombstone' AND value_json IS NULL)),
-    PRIMARY KEY (entry_id, generation)
-);
---;;
-
-CREATE INDEX metadata_label_keys
-    ON metadata_entry (target_kind, scope, owner_key, key_name)
-    WHERE entry_kind = 'label' AND current_generation IS NOT NULL;
---;;
-
-CREATE TABLE idempotency_receipt (
-    actor_ref TEXT NOT NULL,
-    client_ref TEXT NOT NULL DEFAULT '',
-    idempotency_key TEXT NOT NULL,
-    intent_json TEXT NOT NULL,
-    outcome_json TEXT NOT NULL,
-    transaction_id TEXT REFERENCES operation_transaction (transaction_id),
-    expires_at TEXT NOT NULL,
-    PRIMARY KEY (actor_ref, client_ref, idempotency_key)
-);
---;;
-
-CREATE INDEX idempotency_receipt_expiry ON idempotency_receipt (expires_at);

@@ -31,6 +31,14 @@
     (read-history tuple)
     (domain/anomaly :incorrect :invalid-relationship "Invalid relationship reference.")))
 
+(defn register-reference!
+  "Register a resource or principal reference for metadata. The host authorizes this operation."
+  [{:keys [register-reference!]} context input]
+  (let [command (metadata/parse-registration souther/valid-identifier? context input)]
+    (if (:cognitect.anomalies/category command)
+      command
+      (register-reference! command))))
+
 (defn patch-metadata!
   "Apply a target metadata patch. The host authorizes access to the target."
   [{:keys [commit-metadata!]} context input]

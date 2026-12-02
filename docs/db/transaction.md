@@ -8,7 +8,7 @@ Accepted write, including successful no-ops, with caller and replay context.
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE "transaction" (id TEXT NOT NULL PRIMARY KEY, created_at TEXT, actor_ref TEXT NOT NULL, client_ref TEXT NOT NULL DEFAULT '', request_id TEXT, idempotency_key TEXT, intent_json TEXT, changed INTEGER NOT NULL CHECK(changed IN (0, 1)), legacy_audit_json TEXT, result_relationship_property_id TEXT, FOREIGN KEY (result_relationship_property_id) REFERENCES relationship_property(id), CHECK((idempotency_key IS NULL) = (intent_json IS NULL)), UNIQUE (actor_ref, client_ref, idempotency_key))
+CREATE TABLE "transaction" (id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, actor_ref TEXT NOT NULL, client_ref TEXT NOT NULL DEFAULT '', idempotency_key TEXT, intent_json TEXT CHECK (intent_json IS NULL OR json_valid(intent_json)), changed INTEGER NOT NULL CHECK (changed IN (0, 1)), result_relationship_property_id TEXT REFERENCES relationship_property (id), CHECK ((idempotency_key IS NULL) = (intent_json IS NULL)), UNIQUE (actor_ref, client_ref, idempotency_key))
 ```
 
 </details>
@@ -20,20 +20,19 @@ CREATE TABLE "transaction" (id TEXT NOT NULL PRIMARY KEY, created_at TEXT, actor
 | actor_ref | TEXT |  | false |  |  | JSON tuple of caller kind, authority, and ID. |
 | changed | INTEGER |  | false |  |  |  |
 | client_ref | TEXT | '' | false |  |  | JSON tuple of client kind, authority, and ID, or the empty string. |
-| created_at | TEXT |  | true |  |  |  |
-| id | TEXT |  | false | [authorization_model_property](authorization_model_property.md) [authorization_model_tombstone](authorization_model_tombstone.md) [external_annotation_property](external_annotation_property.md) [relationship_property](relationship_property.md) [relationship_tombstone](relationship_tombstone.md) [tenant_property](tenant_property.md) |  |  |
+| created_at | TEXT |  | false |  |  |  |
+| id | TEXT |  | false | [authorization_model_property](authorization_model_property.md) [authorization_model_tombstone](authorization_model_tombstone.md) [metadata_target_property](metadata_target_property.md) [relationship_property](relationship_property.md) [relationship_tombstone](relationship_tombstone.md) |  |  |
 | idempotency_key | TEXT |  | true |  |  |  |
 | intent_json | TEXT |  | true |  |  | Normalized command used to compare retries. |
-| legacy_audit_json | TEXT |  | true |  |  |  |
-| request_id | TEXT |  | true |  |  |  |
 | result_relationship_property_id | TEXT |  | true |  | [relationship_property](relationship_property.md) |  |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
-| - | CHECK | CHECK(changed IN (0, 1)) |
-| - | CHECK | CHECK((idempotency_key IS NULL) = (intent_json IS NULL)) |
+| - | CHECK | CHECK (intent_json IS NULL OR json_valid(intent_json)) |
+| - | CHECK | CHECK (changed IN (0, 1)) |
+| - | CHECK | CHECK ((idempotency_key IS NULL) = (intent_json IS NULL)) |
 | - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (result_relationship_property_id) REFERENCES relationship_property (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | sqlite_autoindex_transaction_1 | PRIMARY KEY | PRIMARY KEY (id) |
 | sqlite_autoindex_transaction_2 | UNIQUE | UNIQUE (actor_ref, client_ref, idempotency_key) |
@@ -52,10 +51,9 @@ erDiagram
 
 "authorization_model_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "authorization_model_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"external_annotation_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"metadata_target_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"tenant_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "transaction" }o--o| "relationship_property" : "FOREIGN KEY (result_relationship_property_id) REFERENCES relationship_property (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
 "transaction" {
@@ -66,8 +64,6 @@ erDiagram
   TEXT id PK
   TEXT idempotency_key
   TEXT intent_json
-  TEXT legacy_audit_json
-  TEXT request_id
   TEXT result_relationship_property_id FK
 }
 "authorization_model_property" {
@@ -84,7 +80,7 @@ erDiagram
   TEXT created_by_transaction_id FK
   TEXT id PK
 }
-"external_annotation_property" {
+"metadata_target_property" {
   TEXT created_at
   TEXT created_by_transaction_id FK
   TEXT id PK
@@ -106,13 +102,6 @@ erDiagram
   TEXT created_by_transaction_id FK
   TEXT id PK
   TEXT relationship_id FK
-}
-"tenant_property" {
-  TEXT created_at
-  TEXT created_by_transaction_id FK
-  TEXT id PK
-  TEXT metadata_json
-  TEXT tenant_id FK
 }
 ```
 

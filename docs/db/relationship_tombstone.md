@@ -2,7 +2,7 @@
 
 ## Description
 
-Immutable revoke revision.
+Immutable revocation event.
 
 <details>
 <summary><strong>Table Definition</strong></summary>
@@ -59,8 +59,6 @@ erDiagram
   TEXT id PK
   TEXT idempotency_key
   TEXT intent_json
-  TEXT legacy_audit_json
-  TEXT request_id
   TEXT result_relationship_property_id FK
 }
 "relationship" {

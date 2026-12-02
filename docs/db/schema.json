@@ -9,7 +9,7 @@
         {
           "name": "created_at",
           "type": "TEXT",
-          "nullable": true
+          "nullable": false
         },
         {
           "name": "current_property_id",
@@ -58,7 +58,7 @@
           ]
         }
       ],
-      "def": "CREATE TABLE authorization_model (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, current_property_id TEXT, FOREIGN KEY (id, current_property_id) REFERENCES authorization_model_property (authorization_model_id, id))"
+      "def": "CREATE TABLE authorization_model (id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, current_property_id TEXT, FOREIGN KEY (id, current_property_id) REFERENCES authorization_model_property (authorization_model_id, id))"
     },
     {
       "name": "authorization_model_property",
@@ -251,9 +251,9 @@
       "def": "CREATE TABLE authorization_model_tombstone (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id))"
     },
     {
-      "name": "external_annotation",
+      "name": "metadata_target",
       "type": "table",
-      "comment": "Optional local annotation address. Resource and principal references work without this row.",
+      "comment": "Current metadata pointer for the database itself or an explicitly registered weak reference.",
       "columns": [
         {
           "name": "current_property_id",
@@ -268,14 +268,15 @@
         {
           "name": "target_ref",
           "type": "TEXT",
-          "nullable": false
+          "nullable": false,
+          "comment": "Empty for database-level metadata. Resource and principal references include kind, authority, and ID."
         }
       ],
       "indexes": [
         {
-          "name": "sqlite_autoindex_external_annotation_1",
+          "name": "sqlite_autoindex_metadata_target_1",
           "def": "PRIMARY KEY (target_kind, target_ref)",
-          "table": "external_annotation",
+          "table": "metadata_target",
           "columns": [
             "target_kind",
             "target_ref"
@@ -286,18 +287,28 @@
         {
           "name": "-",
           "type": "CHECK",
-          "def": "CHECK (target_kind IN ('resource', 'principal'))",
-          "table": "external_annotation",
+          "def": "CHECK (target_kind IN ('tenant', 'resource', 'principal'))",
+          "table": "metadata_target",
           "columns": [
             "target_kind"
           ]
         },
         {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((target_kind = 'tenant') = (target_ref = ''))",
+          "table": "metadata_target",
+          "columns": [
+            "target_kind",
+            "target_ref"
+          ]
+        },
+        {
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (target_kind, target_ref, current_property_id) REFERENCES external_annotation_property (target_kind, target_ref, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "external_annotation",
-          "referenced_table": "external_annotation_property",
+          "def": "FOREIGN KEY (target_kind, target_ref, current_property_id) REFERENCES metadata_target_property (target_kind, target_ref, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "metadata_target",
+          "referenced_table": "metadata_target_property",
           "columns": [
             "target_kind",
             "target_ref",
@@ -310,22 +321,22 @@
           ]
         },
         {
-          "name": "sqlite_autoindex_external_annotation_1",
+          "name": "sqlite_autoindex_metadata_target_1",
           "type": "PRIMARY KEY",
           "def": "PRIMARY KEY (target_kind, target_ref)",
-          "table": "external_annotation",
+          "table": "metadata_target",
           "columns": [
             "target_kind",
             "target_ref"
           ]
         }
       ],
-      "def": "CREATE TABLE external_annotation (target_kind TEXT NOT NULL CHECK (target_kind IN ('resource', 'principal')), target_ref TEXT NOT NULL, current_property_id TEXT, PRIMARY KEY (target_kind, target_ref), FOREIGN KEY (target_kind, target_ref, current_property_id) REFERENCES external_annotation_property (target_kind, target_ref, id))"
+      "def": "CREATE TABLE metadata_target (target_kind TEXT NOT NULL CHECK (target_kind IN ('tenant', 'resource', 'principal')), target_ref TEXT NOT NULL, current_property_id TEXT, CHECK ((target_kind = 'tenant') = (target_ref = '')), PRIMARY KEY (target_kind, target_ref), FOREIGN KEY (target_kind, target_ref, current_property_id) REFERENCES metadata_target_property (target_kind, target_ref, id))"
     },
     {
-      "name": "external_annotation_property",
+      "name": "metadata_target_property",
       "type": "table",
-      "comment": "Immutable snapshot of scoped metadata for an external reference.",
+      "comment": "Immutable scoped metadata for a metadata target.",
       "columns": [
         {
           "name": "created_at",
@@ -360,17 +371,17 @@
       ],
       "indexes": [
         {
-          "name": "sqlite_autoindex_external_annotation_property_1",
+          "name": "sqlite_autoindex_metadata_target_property_1",
           "def": "PRIMARY KEY (id)",
-          "table": "external_annotation_property",
+          "table": "metadata_target_property",
           "columns": [
             "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_external_annotation_property_2",
+          "name": "sqlite_autoindex_metadata_target_property_2",
           "def": "UNIQUE (target_kind, target_ref, id)",
-          "table": "external_annotation_property",
+          "table": "metadata_target_property",
           "columns": [
             "target_kind",
             "target_ref",
@@ -383,7 +394,7 @@
           "name": "-",
           "type": "CHECK",
           "def": "CHECK (json_valid(metadata_json))",
-          "table": "external_annotation_property",
+          "table": "metadata_target_property",
           "columns": [
             "metadata_json"
           ]
@@ -391,9 +402,9 @@
         {
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (target_kind, target_ref) REFERENCES external_annotation (target_kind, target_ref) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "external_annotation_property",
-          "referenced_table": "external_annotation",
+          "def": "FOREIGN KEY (target_kind, target_ref) REFERENCES metadata_target (target_kind, target_ref) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "metadata_target_property",
+          "referenced_table": "metadata_target",
           "columns": [
             "target_kind",
             "target_ref"
@@ -407,7 +418,7 @@
           "name": "- (Foreign key ID: 1)",
           "type": "FOREIGN KEY",
           "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "external_annotation_property",
+          "table": "metadata_target_property",
           "referenced_table": "transaction",
           "columns": [
             "created_by_transaction_id"
@@ -417,19 +428,19 @@
           ]
         },
         {
-          "name": "sqlite_autoindex_external_annotation_property_1",
+          "name": "sqlite_autoindex_metadata_target_property_1",
           "type": "PRIMARY KEY",
           "def": "PRIMARY KEY (id)",
-          "table": "external_annotation_property",
+          "table": "metadata_target_property",
           "columns": [
             "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_external_annotation_property_2",
+          "name": "sqlite_autoindex_metadata_target_property_2",
           "type": "UNIQUE",
           "def": "UNIQUE (target_kind, target_ref, id)",
-          "table": "external_annotation_property",
+          "table": "metadata_target_property",
           "columns": [
             "target_kind",
             "target_ref",
@@ -437,7 +448,7 @@
           ]
         }
       ],
-      "def": "CREATE TABLE external_annotation_property (id TEXT PRIMARY KEY NOT NULL, target_kind TEXT NOT NULL, target_ref TEXT NOT NULL, metadata_json TEXT NOT NULL CHECK (json_valid(metadata_json)), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (target_kind, target_ref, id), FOREIGN KEY (target_kind, target_ref) REFERENCES external_annotation (target_kind, target_ref))"
+      "def": "CREATE TABLE metadata_target_property (id TEXT PRIMARY KEY NOT NULL, target_kind TEXT NOT NULL, target_ref TEXT NOT NULL, metadata_json TEXT NOT NULL CHECK (json_valid(metadata_json)), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (target_kind, target_ref, id), FOREIGN KEY (target_kind, target_ref) REFERENCES metadata_target (target_kind, target_ref))"
     },
     {
       "name": "relationship",
@@ -452,7 +463,7 @@
         {
           "name": "created_at",
           "type": "TEXT",
-          "nullable": true
+          "nullable": false
         },
         {
           "name": "current_property_id",
@@ -620,7 +631,7 @@
           ]
         }
       ],
-      "def": "CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), target_kind_key TEXT NOT NULL, target_ref TEXT NOT NULL, relation_key TEXT NOT NULL, subject_kind_key TEXT NOT NULL, subject_ref TEXT NOT NULL, subject_relation_key TEXT NOT NULL DEFAULT '', created_at TEXT, current_property_id TEXT, UNIQUE (authorization_model_id, target_kind_key, target_ref, relation_key, subject_kind_key, subject_ref, subject_relation_key), UNIQUE (id, authorization_model_id), FOREIGN KEY (id, current_property_id) REFERENCES relationship_property (relationship_id, id))"
+      "def": "CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), target_kind_key TEXT NOT NULL, target_ref TEXT NOT NULL, relation_key TEXT NOT NULL, subject_kind_key TEXT NOT NULL, subject_ref TEXT NOT NULL, subject_relation_key TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, current_property_id TEXT, UNIQUE (authorization_model_id, target_kind_key, target_ref, relation_key, subject_kind_key, subject_ref, subject_relation_key), UNIQUE (id, authorization_model_id), FOREIGN KEY (id, current_property_id) REFERENCES relationship_property (relationship_id, id))"
     },
     {
       "name": "relationship_property",
@@ -645,8 +656,8 @@
         {
           "name": "guarded_by_property_id",
           "type": "TEXT",
-          "nullable": true,
-          "comment": "Exact policy property that admitted the grant. Null for history imported without that evidence."
+          "nullable": false,
+          "comment": "Exact policy property that admitted the grant."
         },
         {
           "name": "id",
@@ -767,12 +778,12 @@
           ]
         }
       ],
-      "def": "CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL, authorization_model_id TEXT NOT NULL, guarded_by_property_id TEXT, metadata_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(metadata_json)), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (relationship_id, id), FOREIGN KEY (relationship_id, authorization_model_id) REFERENCES relationship (id, authorization_model_id), FOREIGN KEY (authorization_model_id, guarded_by_property_id) REFERENCES authorization_model_property (authorization_model_id, id))"
+      "def": "CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL, authorization_model_id TEXT NOT NULL, guarded_by_property_id TEXT NOT NULL, metadata_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(metadata_json)), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (relationship_id, id), FOREIGN KEY (relationship_id, authorization_model_id) REFERENCES relationship (id, authorization_model_id), FOREIGN KEY (authorization_model_id, guarded_by_property_id) REFERENCES authorization_model_property (authorization_model_id, id))"
     },
     {
       "name": "relationship_tombstone",
       "type": "table",
-      "comment": "Immutable revoke revision.",
+      "comment": "Immutable revocation event.",
       "columns": [
         {
           "name": "created_at",
@@ -907,200 +918,6 @@
       "def": "CREATE TABLE schema_migration (position INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, checksum TEXT NOT NULL)"
     },
     {
-      "name": "tenant",
-      "type": "table",
-      "comment": "Singleton tenant identity, checked when the library opens the database.",
-      "columns": [
-        {
-          "name": "current_property_id",
-          "type": "TEXT",
-          "nullable": true
-        },
-        {
-          "name": "id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "singleton",
-          "type": "INTEGER",
-          "nullable": false,
-          "default": "1"
-        }
-      ],
-      "indexes": [
-        {
-          "name": "sqlite_autoindex_tenant_1",
-          "def": "PRIMARY KEY (id)",
-          "table": "tenant",
-          "columns": [
-            "id"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_tenant_2",
-          "def": "UNIQUE (singleton)",
-          "table": "tenant",
-          "columns": [
-            "singleton"
-          ]
-        }
-      ],
-      "constraints": [
-        {
-          "name": "-",
-          "type": "CHECK",
-          "def": "CHECK (singleton = 1)",
-          "table": "tenant",
-          "columns": [
-            "singleton"
-          ]
-        },
-        {
-          "name": "- (Foreign key ID: 0)",
-          "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (id, current_property_id) REFERENCES tenant_property (tenant_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "tenant",
-          "referenced_table": "tenant_property",
-          "columns": [
-            "id",
-            "current_property_id"
-          ],
-          "referenced_columns": [
-            "tenant_id",
-            "id"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_tenant_1",
-          "type": "PRIMARY KEY",
-          "def": "PRIMARY KEY (id)",
-          "table": "tenant",
-          "columns": [
-            "id"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_tenant_2",
-          "type": "UNIQUE",
-          "def": "UNIQUE (singleton)",
-          "table": "tenant",
-          "columns": [
-            "singleton"
-          ]
-        }
-      ],
-      "def": "CREATE TABLE tenant (id TEXT PRIMARY KEY NOT NULL, singleton INTEGER NOT NULL UNIQUE DEFAULT 1 CHECK (singleton = 1), current_property_id TEXT, FOREIGN KEY (id, current_property_id) REFERENCES tenant_property (tenant_id, id))"
-    },
-    {
-      "name": "tenant_property",
-      "type": "table",
-      "comment": "Immutable snapshot of tenant properties.",
-      "columns": [
-        {
-          "name": "created_at",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "created_by_transaction_id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "metadata_json",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "tenant_id",
-          "type": "TEXT",
-          "nullable": false
-        }
-      ],
-      "indexes": [
-        {
-          "name": "sqlite_autoindex_tenant_property_1",
-          "def": "PRIMARY KEY (id)",
-          "table": "tenant_property",
-          "columns": [
-            "id"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_tenant_property_2",
-          "def": "UNIQUE (tenant_id, id)",
-          "table": "tenant_property",
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
-        }
-      ],
-      "constraints": [
-        {
-          "name": "-",
-          "type": "CHECK",
-          "def": "CHECK (json_valid(metadata_json))",
-          "table": "tenant_property",
-          "columns": [
-            "metadata_json"
-          ]
-        },
-        {
-          "name": "- (Foreign key ID: 0)",
-          "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "tenant_property",
-          "referenced_table": "transaction",
-          "columns": [
-            "created_by_transaction_id"
-          ],
-          "referenced_columns": [
-            "id"
-          ]
-        },
-        {
-          "name": "- (Foreign key ID: 1)",
-          "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (tenant_id) REFERENCES tenant (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "tenant_property",
-          "referenced_table": "tenant",
-          "columns": [
-            "tenant_id"
-          ],
-          "referenced_columns": [
-            "id"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_tenant_property_1",
-          "type": "PRIMARY KEY",
-          "def": "PRIMARY KEY (id)",
-          "table": "tenant_property",
-          "columns": [
-            "id"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_tenant_property_2",
-          "type": "UNIQUE",
-          "def": "UNIQUE (tenant_id, id)",
-          "table": "tenant_property",
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
-        }
-      ],
-      "def": "CREATE TABLE tenant_property (id TEXT PRIMARY KEY NOT NULL, tenant_id TEXT NOT NULL REFERENCES tenant (id), metadata_json TEXT NOT NULL CHECK (json_valid(metadata_json)), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (tenant_id, id))"
-    },
-    {
       "name": "transaction",
       "type": "table",
       "comment": "Accepted write, including successful no-ops, with caller and replay context.",
@@ -1126,7 +943,7 @@
         {
           "name": "created_at",
           "type": "TEXT",
-          "nullable": true
+          "nullable": false
         },
         {
           "name": "id",
@@ -1143,16 +960,6 @@
           "type": "TEXT",
           "nullable": true,
           "comment": "Normalized command used to compare retries."
-        },
-        {
-          "name": "legacy_audit_json",
-          "type": "TEXT",
-          "nullable": true
-        },
-        {
-          "name": "request_id",
-          "type": "TEXT",
-          "nullable": true
         },
         {
           "name": "result_relationship_property_id",
@@ -1184,7 +991,16 @@
         {
           "name": "-",
           "type": "CHECK",
-          "def": "CHECK(changed IN (0, 1))",
+          "def": "CHECK (intent_json IS NULL OR json_valid(intent_json))",
+          "table": "transaction",
+          "columns": [
+            "intent_json"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (changed IN (0, 1))",
           "table": "transaction",
           "columns": [
             "changed"
@@ -1193,7 +1009,7 @@
         {
           "name": "-",
           "type": "CHECK",
-          "def": "CHECK((idempotency_key IS NULL) = (intent_json IS NULL))",
+          "def": "CHECK ((idempotency_key IS NULL) = (intent_json IS NULL))",
           "table": "transaction",
           "columns": [
             "id",
@@ -1235,7 +1051,7 @@
           ]
         }
       ],
-      "def": "CREATE TABLE \"transaction\" (id TEXT NOT NULL PRIMARY KEY, created_at TEXT, actor_ref TEXT NOT NULL, client_ref TEXT NOT NULL DEFAULT '', request_id TEXT, idempotency_key TEXT, intent_json TEXT, changed INTEGER NOT NULL CHECK(changed IN (0, 1)), legacy_audit_json TEXT, result_relationship_property_id TEXT, FOREIGN KEY (result_relationship_property_id) REFERENCES relationship_property(id), CHECK((idempotency_key IS NULL) = (intent_json IS NULL)), UNIQUE (actor_ref, client_ref, idempotency_key))"
+      "def": "CREATE TABLE \"transaction\" (id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, actor_ref TEXT NOT NULL, client_ref TEXT NOT NULL DEFAULT '', idempotency_key TEXT, intent_json TEXT CHECK (intent_json IS NULL OR json_valid(intent_json)), changed INTEGER NOT NULL CHECK (changed IN (0, 1)), result_relationship_property_id TEXT REFERENCES relationship_property (id), CHECK ((idempotency_key IS NULL) = (intent_json IS NULL)), UNIQUE (actor_ref, client_ref, idempotency_key))"
     }
   ],
   "relations": [
@@ -1307,39 +1123,39 @@
       "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "external_annotation",
+      "table": "metadata_target",
       "columns": [
         "target_kind",
         "target_ref",
         "current_property_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "external_annotation_property",
+      "parent_table": "metadata_target_property",
       "parent_columns": [
         "target_kind",
         "target_ref",
         "id"
       ],
       "parent_cardinality": "zero_or_one",
-      "def": "FOREIGN KEY (target_kind, target_ref, current_property_id) REFERENCES external_annotation_property (target_kind, target_ref, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (target_kind, target_ref, current_property_id) REFERENCES metadata_target_property (target_kind, target_ref, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "external_annotation_property",
+      "table": "metadata_target_property",
       "columns": [
         "target_kind",
         "target_ref"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "external_annotation",
+      "parent_table": "metadata_target",
       "parent_columns": [
         "target_kind",
         "target_ref"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (target_kind, target_ref) REFERENCES external_annotation (target_kind, target_ref) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (target_kind, target_ref) REFERENCES metadata_target (target_kind, target_ref) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "external_annotation_property",
+      "table": "metadata_target_property",
       "columns": [
         "created_by_transaction_id"
       ],
@@ -1391,7 +1207,7 @@
         "authorization_model_id",
         "id"
       ],
-      "parent_cardinality": "zero_or_one",
+      "parent_cardinality": "exactly_one",
       "def": "FOREIGN KEY (authorization_model_id, guarded_by_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
@@ -1437,47 +1253,6 @@
     },
     {
       "table": "relationship_tombstone",
-      "columns": [
-        "created_by_transaction_id"
-      ],
-      "cardinality": "zero_or_more",
-      "parent_table": "transaction",
-      "parent_columns": [
-        "id"
-      ],
-      "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-    },
-    {
-      "table": "tenant",
-      "columns": [
-        "id",
-        "current_property_id"
-      ],
-      "cardinality": "zero_or_more",
-      "parent_table": "tenant_property",
-      "parent_columns": [
-        "tenant_id",
-        "id"
-      ],
-      "parent_cardinality": "zero_or_one",
-      "def": "FOREIGN KEY (id, current_property_id) REFERENCES tenant_property (tenant_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-    },
-    {
-      "table": "tenant_property",
-      "columns": [
-        "tenant_id"
-      ],
-      "cardinality": "zero_or_more",
-      "parent_table": "tenant",
-      "parent_columns": [
-        "id"
-      ],
-      "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (tenant_id) REFERENCES tenant (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-    },
-    {
-      "table": "tenant_property",
       "columns": [
         "created_by_transaction_id"
       ],

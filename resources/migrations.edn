@@ -1,7 +1,1 @@
-[{:id "001-initial" :resource "migrations/001-initial.up.sql"}
- {:id "002-atomic-records" :resource "migrations/002-atomic-records.up.sql"}
- {:id "003-identifier-vocabulary" :resource "migrations/003-identifier-vocabulary.up.sql"}
- {:id "004-authorization-model" :resource "migrations/004-authorization-model.up.sql"}
- {:id "005-target-property" :resource "migrations/005-target-property.up.sql"}
- {:id "006-atomic-state" :resource "migrations/006-atomic-state.up.sql"}
- {:id "007-metadata-snapshot" :resource "migrations/007-metadata-snapshot.up.sql"}]
+[{:id "001-initial" :resource "migrations/001-initial.up.sql"}]
