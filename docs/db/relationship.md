@@ -2,6 +2,8 @@
 
 ## Description
 
+Stable tuple and its current state. External references require no master rows.
+
 <details>
 <summary><strong>Table Definition</strong></summary>
 
@@ -16,15 +18,15 @@ CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, genera
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
 | created_at | TEXT |  | true |  |  |  |
-| current_property_id | TEXT |  | true |  | [relationship_property](relationship_property.md) |  |
+| current_property_id | TEXT |  | true |  | [relationship_property](relationship_property.md) | Null when a relationship has been revoked. |
 | data_model_id | TEXT |  | false |  | [data_model](data_model.md) |  |
-| generation | INTEGER | 0 | false |  | [relationship_property](relationship_property.md) |  |
+| generation | INTEGER | 0 | false |  | [relationship_property](relationship_property.md) | Advances on each effective grant or revoke. |
 | id | TEXT |  | false | [relationship_property](relationship_property.md) [relationship_tombstone](relationship_tombstone.md) | [relationship_property](relationship_property.md) |  |
 | relation_id | TEXT |  | false |  |  |  |
-| subject_ref | TEXT |  | false |  |  |  |
+| subject_ref | TEXT |  | false |  |  | JSON pair of external authority and ID. |
 | subject_relation_id | TEXT | '' | false |  |  |  |
 | subject_type_id | TEXT |  | false |  |  |  |
-| target_ref | TEXT |  | false |  |  |  |
+| target_ref | TEXT |  | false |  |  | JSON pair of external authority and ID. |
 | target_type_id | TEXT |  | false |  |  |  |
 
 ## Constraints

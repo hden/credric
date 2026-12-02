@@ -1,22 +1,22 @@
-# tenant.db
+# Credric tenant database
 
 ## Tables
 
 | Name | Columns | Comment | Type |
 | ---- | ------- | ------- | ---- |
-| [data_model](data_model.md) | 4 |  | table |
-| [data_model_activation](data_model_activation.md) | 6 |  | table |
-| [data_model_property](data_model_property.md) | 6 |  | table |
-| [data_model_tombstone](data_model_tombstone.md) | 5 |  | table |
-| [metadata](metadata.md) | 10 |  | table |
+| [data_model](data_model.md) | 4 | Policy atom. The embedded library bootstraps one active policy per tenant. | table |
+| [data_model_activation](data_model_activation.md) | 6 | Records the policy revision activated at bootstrap. | table |
+| [data_model_property](data_model_property.md) | 6 | Immutable policy definition read by the authorization evaluator. | table |
+| [data_model_tombstone](data_model_tombstone.md) | 5 | Reserved for policy deletion. | table |
+| [metadata](metadata.md) | 10 | Reserved for the metadata API. Metadata properties attach to target references. | table |
 | [metadata_property](metadata_property.md) | 6 |  | table |
 | [metadata_tombstone](metadata_tombstone.md) | 5 |  | table |
-| [relationship](relationship.md) | 11 |  | table |
-| [relationship_property](relationship_property.md) | 5 |  | table |
-| [relationship_tombstone](relationship_tombstone.md) | 5 |  | table |
+| [relationship](relationship.md) | 11 | Stable tuple and its current state. External references require no master rows. | table |
+| [relationship_property](relationship_property.md) | 5 | Immutable grant revision. | table |
+| [relationship_tombstone](relationship_tombstone.md) | 5 | Immutable revoke revision. | table |
 | [schema_migration](schema_migration.md) | 3 |  | table |
-| [tenant](tenant.md) | 2 |  | table |
-| [transaction](transaction.md) | 9 |  | table |
+| [tenant](tenant.md) | 2 | Singleton tenant identity, checked when the library opens the database. | table |
+| [transaction](transaction.md) | 9 | Accepted write, including successful no-ops, with caller and replay context. | table |
 
 ## Relations
 

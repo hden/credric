@@ -2,6 +2,8 @@
 
 ## Description
 
+Accepted write, including successful no-ops, with caller and replay context.
+
 <details>
 <summary><strong>Table Definition</strong></summary>
 
@@ -15,14 +17,14 @@ CREATE TABLE "transaction" (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, actor
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| actor_ref | TEXT |  | false |  |  |  |
+| actor_ref | TEXT |  | false |  |  | JSON tuple of caller kind, authority, and ID. |
 | changed | INTEGER |  | false |  |  |  |
-| client_ref | TEXT | '' | false |  |  |  |
+| client_ref | TEXT | '' | false |  |  | JSON tuple of client kind, authority, and ID, or the empty string. |
 | created_at | TEXT |  | true |  |  |  |
 | generation | INTEGER |  | true |  |  |  |
 | id | TEXT |  | false | [data_model_activation](data_model_activation.md) [data_model_property](data_model_property.md) [data_model_tombstone](data_model_tombstone.md) [metadata_property](metadata_property.md) [metadata_tombstone](metadata_tombstone.md) [relationship_property](relationship_property.md) [relationship_tombstone](relationship_tombstone.md) |  |  |
 | idempotency_key | TEXT |  | true |  |  |  |
-| intent_json | TEXT |  | true |  |  |  |
+| intent_json | TEXT |  | true |  |  | Normalized command used to compare retries. |
 | request_id | TEXT |  | true |  |  |  |
 
 ## Constraints

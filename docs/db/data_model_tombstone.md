@@ -2,6 +2,8 @@
 
 ## Description
 
+Reserved for policy deletion.
+
 <details>
 <summary><strong>Table Definition</strong></summary>
 

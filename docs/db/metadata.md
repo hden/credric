@@ -2,6 +2,8 @@
 
 ## Description
 
+Reserved for the metadata API. Metadata properties attach to target references.
+
 <details>
 <summary><strong>Table Definition</strong></summary>
 

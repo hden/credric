@@ -2,6 +2,8 @@
 
 ## Description
 
+Policy atom. The embedded library bootstraps one active policy per tenant.
+
 <details>
 <summary><strong>Table Definition</strong></summary>
 

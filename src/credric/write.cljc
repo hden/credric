@@ -26,70 +26,43 @@
       (domain/anomaly :incorrect :invalid-write
         "A relationship, operation, caller and idempotency key are required."))))
 
-(defn- write-result [{:keys [id changed? generation]}]
+(defn write-result [{:keys [id changed? generation]}]
   (cond-> {:changed? changed? :generation generation}
     changed? (assoc :transaction-id id)))
 
-(defn- accept [state key transaction]
-  [(-> state
-       (assoc-in [:transaction-ids key] (:id transaction))
-       (assoc-in [:transactions (:id transaction)] transaction))
-   (write-result transaction)])
+(defn intent [command]
+  (select-keys command [:operation :relationship :expected-generation]))
 
-(defn- append-version
-  [state relationship {:keys [id kind generation]} transaction]
-  (let [version {:id id :relationship relationship :generation generation
-                 :kind kind :transaction-id (:id transaction)}]
-    (-> state
-        (assoc-in [:relationships relationship]
-                  {:generation generation
-                   :current-property-id (when (= :attributes kind) id)})
-        (update-in [:history relationship] (fnil conj []) version))))
-
-(defn apply-write
-  "Return [next-state result]. A storage adapter commits both state and the accepted transaction."
-  [state command {:keys [transaction-id record-id recorded-at]} admits-relationship?]
-  (let [{:keys [actor client idempotency-key operation relationship
-                expected-generation]} command
-        request-key [actor client idempotency-key]
-        intent (select-keys command [:operation :relationship :expected-generation])
-        prior-id (get-in state [:transaction-ids request-key])
-        prior (get-in state [:transactions prior-id])
-        transaction {:id transaction-id :recorded-at recorded-at
-                     :actor actor :client client :idempotency-key idempotency-key
-                     :intent intent}
-        head (get-in state [:relationships relationship])
+(defn decide
+  "Decide a command using the persisted request result and relationship head."
+  [command {:keys [prior model head]} admits-relationship?]
+  (let [{:keys [operation relationship expected-generation]} command
         generation (get head :generation 0)
         present? (some? (:current-property-id head))
         desired-present? (= :put operation)]
     (cond
       prior
-      [state
-       (if (= intent (:intent prior))
-         (assoc (write-result prior) :replayed? true)
-         (domain/anomaly :conflict :idempotency-key-reused
-                         "The key is already bound to a different write."))]
+      {:result (if (= (intent command) (:intent prior))
+                 (assoc (write-result prior) :replayed? true)
+                 (domain/anomaly :conflict :idempotency-key-reused
+                                 "The key is already bound to a different write."))}
 
       (and desired-present?
-           (not (admits-relationship? (:model state) relationship)))
-      [state (domain/anomaly :incorrect :relationship-not-in-model
-                             "The active model does not allow this relationship.")]
+           (not (admits-relationship? model relationship)))
+      {:result (domain/anomaly :incorrect :relationship-not-in-model
+                               "The active model does not allow this relationship.")}
 
       (and (some? expected-generation) (not= generation expected-generation))
-      [state (domain/anomaly :conflict :generation-mismatch
-                             "The relationship has changed.")]
+      {:result (domain/anomaly :conflict :generation-mismatch
+                               "The relationship has changed.")}
 
       (= desired-present? present?)
-      (accept state request-key (assoc transaction :changed? false :generation generation))
+      {:accept {:changed? false :generation generation}}
 
       (= generation max-generation)
-      [state (domain/anomaly :unsupported :generation-exhausted
-                             "The relationship has reached its maximum generation.")]
+      {:result (domain/anomaly :unsupported :generation-exhausted
+                               "The relationship has reached its maximum generation.")}
 
       :else
-      (let [next-generation (inc generation)
-            change {:id record-id :kind (if desired-present? :attributes :tombstone)
-                    :generation next-generation}
-            next-state (append-version state relationship change transaction)]
-        (accept next-state request-key
-                (assoc transaction :changed? true :generation next-generation))))))
+      {:accept {:changed? true :generation (inc generation)
+                :kind (if desired-present? :attributes :tombstone)}})))

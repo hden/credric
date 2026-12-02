@@ -2,6 +2,8 @@
 
 ## Description
 
+Singleton tenant identity, checked when the library opens the database.
+
 <details>
 <summary><strong>Table Definition</strong></summary>
 

@@ -1,9 +1,10 @@
 {
-  "name": "tenant.db",
+  "name": "Credric tenant database",
   "tables": [
     {
       "name": "data_model",
       "type": "table",
+      "comment": "Policy atom. The embedded library bootstraps one active policy per tenant.",
       "columns": [
         {
           "name": "created_at",
@@ -68,6 +69,7 @@
     {
       "name": "data_model_activation",
       "type": "table",
+      "comment": "Records the policy revision activated at bootstrap.",
       "columns": [
         {
           "name": "created_at",
@@ -186,6 +188,7 @@
     {
       "name": "data_model_property",
       "type": "table",
+      "comment": "Immutable policy definition read by the authorization evaluator.",
       "columns": [
         {
           "name": "created_at",
@@ -205,7 +208,8 @@
         {
           "name": "definition_json",
           "type": "TEXT",
-          "nullable": false
+          "nullable": false,
+          "comment": "Relation declarations and permission rules in a JSON object."
         },
         {
           "name": "id",
@@ -308,6 +312,7 @@
     {
       "name": "data_model_tombstone",
       "type": "table",
+      "comment": "Reserved for policy deletion.",
       "columns": [
         {
           "name": "created_at",
@@ -406,6 +411,7 @@
     {
       "name": "metadata",
       "type": "table",
+      "comment": "Reserved for the metadata API. Metadata properties attach to target references.",
       "columns": [
         {
           "name": "created_at",
@@ -790,6 +796,7 @@
     {
       "name": "relationship",
       "type": "table",
+      "comment": "Stable tuple and its current state. External references require no master rows.",
       "columns": [
         {
           "name": "created_at",
@@ -799,7 +806,8 @@
         {
           "name": "current_property_id",
           "type": "TEXT",
-          "nullable": true
+          "nullable": true,
+          "comment": "Null when a relationship has been revoked."
         },
         {
           "name": "data_model_id",
@@ -810,7 +818,8 @@
           "name": "generation",
           "type": "INTEGER",
           "nullable": false,
-          "default": "0"
+          "default": "0",
+          "comment": "Advances on each effective grant or revoke."
         },
         {
           "name": "id",
@@ -825,7 +834,8 @@
         {
           "name": "subject_ref",
           "type": "TEXT",
-          "nullable": false
+          "nullable": false,
+          "comment": "JSON pair of external authority and ID."
         },
         {
           "name": "subject_relation_id",
@@ -841,7 +851,8 @@
         {
           "name": "target_ref",
           "type": "TEXT",
-          "nullable": false
+          "nullable": false,
+          "comment": "JSON pair of external authority and ID."
         },
         {
           "name": "target_type_id",
@@ -956,6 +967,7 @@
     {
       "name": "relationship_property",
       "type": "table",
+      "comment": "Immutable grant revision.",
       "columns": [
         {
           "name": "created_at",
@@ -1075,6 +1087,7 @@
     {
       "name": "relationship_tombstone",
       "type": "table",
+      "comment": "Immutable revoke revision.",
       "columns": [
         {
           "name": "created_at",
@@ -1225,6 +1238,7 @@
     {
       "name": "tenant",
       "type": "table",
+      "comment": "Singleton tenant identity, checked when the library opens the database.",
       "columns": [
         {
           "name": "id",
@@ -1290,11 +1304,13 @@
     {
       "name": "transaction",
       "type": "table",
+      "comment": "Accepted write, including successful no-ops, with caller and replay context.",
       "columns": [
         {
           "name": "actor_ref",
           "type": "TEXT",
-          "nullable": false
+          "nullable": false,
+          "comment": "JSON tuple of caller kind, authority, and ID."
         },
         {
           "name": "changed",
@@ -1305,7 +1321,8 @@
           "name": "client_ref",
           "type": "TEXT",
           "nullable": false,
-          "default": "''"
+          "default": "''",
+          "comment": "JSON tuple of client kind, authority, and ID, or the empty string."
         },
         {
           "name": "created_at",
@@ -1330,7 +1347,8 @@
         {
           "name": "intent_json",
           "type": "TEXT",
-          "nullable": true
+          "nullable": true,
+          "comment": "Normalized command used to compare retries."
         },
         {
           "name": "request_id",

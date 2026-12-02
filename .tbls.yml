@@ -1,0 +1,33 @@
+name: Credric tenant database
+comments:
+  - table: tenant
+    tableComment: Singleton tenant identity, checked when the library opens the database.
+  - table: data_model
+    tableComment: Policy atom. The embedded library bootstraps one active policy per tenant.
+  - table: data_model_property
+    tableComment: Immutable policy definition read by the authorization evaluator.
+    columnComments:
+      definition_json: Relation declarations and permission rules in a JSON object.
+  - table: data_model_activation
+    tableComment: Records the policy revision activated at bootstrap.
+  - table: data_model_tombstone
+    tableComment: Reserved for policy deletion.
+  - table: metadata
+    tableComment: Reserved for the metadata API. Metadata properties attach to target references.
+  - table: relationship
+    tableComment: Stable tuple and its current state. External references require no master rows.
+    columnComments:
+      current_property_id: Null when a relationship has been revoked.
+      generation: Advances on each effective grant or revoke.
+      target_ref: JSON pair of external authority and ID.
+      subject_ref: JSON pair of external authority and ID.
+  - table: relationship_property
+    tableComment: Immutable grant revision.
+  - table: relationship_tombstone
+    tableComment: Immutable revoke revision.
+  - table: transaction
+    tableComment: Accepted write, including successful no-ops, with caller and replay context.
+    columnComments:
+      intent_json: Normalized command used to compare retries.
+      actor_ref: JSON tuple of caller kind, authority, and ID.
+      client_ref: JSON tuple of client kind, authority, and ID, or the empty string.

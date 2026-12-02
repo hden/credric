@@ -12,31 +12,35 @@ bb test
 
 This compiles the Souther models and examples before running the Clojure suite.
 
-The prototype opens a separate in-memory store for each tenant and covers relationship writes, permission checks, and relationship history.
+Open one embedded TursoDB file per tenant. `open!` applies the bundled migrations and stores the initial policy on first open. Use `with-open` to release the JDBC connection.
 
 ```clojure
 (require '[credric.core :as credric]
-         '[credric.memory :as memory])
+         '[credric.turso :as turso])
 
-(def tenant
-  (memory/store
-   {:relations {[:docs/report :docs/editor] #{[:identity/user nil]}}
-    :permissions {[:docs/report :docs/edit] {:direct #{:docs/editor}}}}))
+(def model
+  {:relations {[:docs/report :docs/editor] #{[:identity/user nil]}}
+   :permissions {[:docs/report :docs/edit] {:direct #{:docs/editor}}}})
 
 (def aya {:type :identity/user :authority "https://identity.example/" :id "aya"})
 (def report {:type :docs/report :authority "reports.example" :id "42"})
 (def grant {:target report :relation :docs/editor :subject aya})
 
-(credric/write! tenant {:actor aya}
-                {:operation :put :relationship grant :idempotency-key "grant-42"})
-(credric/check tenant {:principal aya :resource report :permission :docs/edit})
-;; => {:allowed true}
+(with-open [tenant (turso/open! "acme.db" {:tenant-id "acme" :model model})]
+  (credric/write! tenant {:actor aya}
+                  {:operation :put :relationship grant :idempotency-key "grant-42"}))
 
-(credric/write! tenant {:actor aya}
-                {:operation :delete :relationship grant :idempotency-key "revoke-42"})
-(credric/history tenant grant)
+(with-open [tenant (turso/open! "acme.db" {:tenant-id "acme"})]
+  (credric/check tenant {:principal aya :resource report :permission :docs/edit})
+  ;; => {:allowed true}
+
+  (credric/write! tenant {:actor aya}
+                  {:operation :delete :relationship grant :idempotency-key "revoke-42"})
+  (credric/history tenant grant))
 ;; => the grant version and the revocation tombstone with their transactions
 ```
+
+Run the JVM with `--enable-native-access=ALL-UNNAMED` for the official Turso JDBC driver. Reuse the opened handle for requests to that tenant. The library checks the tenant ID on every open.
 
 The prototype is for trusted in-process use. The host authenticates the actor and authorizes calls to the write and history APIs. The actor and client context must come from the host's authentication boundary. The principal passed to `check` is the subject of the requested decision.
 
@@ -48,7 +52,7 @@ The prototype is for trusted in-process use. The host authenticates the actor an
 - Identifier input rejects whitespace, Unicode controls and format characters, default-ignorable code points, and malformed surrogate values. Visible Unicode is allowed. External IDs retain their original code-point sequence for equality. The same input rule applies to caller-supplied idempotency keys.
 - The prototype calls Souther's `admitSubject` for generic relationship writes. The composed `grantRole` behavior specifies role grants and is exercised by the [Souther examples](model/domain/authorization.examples.sou). Pure Clojure evaluates permissions over the relationship graph.
 - The write path checks the idempotency key on the accepted transaction and checks the expected generation. It commits the transaction with any new property or tombstone and pointer update. A successful no-op creates a transaction without creating a property. A matching replay returns the result derived from the original transaction.
-- Credric-issued identifiers use canonical uppercase monotonic ULIDs. The prototype issues transaction IDs. The same convention applies to persistent relationship and metadata row IDs when the storage adapter issues them. External resource and principal IDs and caller-supplied idempotency keys keep their original formats. ULIDs sort by allocation within a running process. Commit order and compare-and-set use the stored transaction or generation state.
+- Credric-issued identifiers use canonical uppercase monotonic ULIDs. The embedded library issues IDs for transactions, relationships, policy atoms, and their immutable records. External resource and principal IDs and caller-supplied idempotency keys keep their original formats. ULIDs sort by allocation within a running process. Commit order and compare-and-set use the stored transaction or generation state.
 - API failures use Cognitect Anomalies categories and qualified error codes. A successful permission check can return `{:allowed false}`.
 
 ## Reads and writes
@@ -63,18 +67,20 @@ The [authorization policy vocabulary](docs/vocabulary.md#authorization-rules) de
 
 `credric.migrations/migrate!` takes capabilities for one database. The [ordered manifest](resources/migrations.edn) declares the shipped migrations. Inside the adapter's serialized write transaction, the migrator checks the applied IDs and SHA-256 checksums, runs the pending SQL, and records it in `schema_migration`. A rerun with the same manifest is a no-op. Edit the schema by appending a migration, using a line containing only `--;;` to delimit SQL statements.
 
-Enable foreign-key enforcement on each database connection before beginning a migration. Standalone deployment should run the migrator at the tenant's commit authority before serving against the upgraded schema. In an embedded deployment the host can call the same entry point. Replicas receive schema changes through synchronization. Changes to a tenant's authorization rules still go through model revisions and activation.
+Enable foreign-key enforcement on each database connection before beginning a migration. Standalone deployment should run the migrator at the tenant's commit authority before serving against the upgraded schema. In an embedded deployment, opening the database runs the migrator. Replicas receive schema changes through synchronization. Changes to a tenant's authorization rules still go through model revisions and activation.
 
 The manifest and ledger follow [Duct's migration component](https://duct-framework.org/docs/#_sql_migrations) and [Ragtime's ordered migration model](https://github.com/weavejester/ragtime). The runner uses this project's transaction capability so one connection can commit or roll back both DDL and ledger entries. The migration tests and schema documentation use the official Turso JDBC driver and run against TursoDB.
 
-| Planned entry point | How it uses the Clojure core |
+| Entry point | How it uses the Clojure core |
 |---|---|
-| Embedded JVM library | Calls the core in-process with a local Turso adapter using `coffi`. Java and Kotlin can share the same implementation through a JVM facade. |
+| Embedded JVM library | Calls the core in-process with the official embedded Turso JDBC driver. Java and Kotlin can share the same implementation through a JVM facade. |
 | Standalone server | Adapts REST requests to the same operations. All mutations require `Idempotency-Key`. The adapter supplies authenticated context. |
 | Combined deployment | Keeps copies of one logical tenant DB in sync through Turso Cloud or `linear`. The initial design uses one commit authority per tenant and allows local checks against a synchronized snapshot. A caller requiring a just-committed revocation needs a sufficiently recent snapshot or a check at the commit authority. |
 | Future Node.js library | Shares portable logic through ClojureScript, uses the Node Turso SDK for persistence, and verifies behavior against the same fixtures as the JVM implementation. |
 
-The persistent authorization adapter, dedicated grant API, persistent metadata and model activation APIs, REST server, and sync are implementation work beyond this prototype. The persistent adapter needs an integration test for atomic transaction, history, and generation updates. The graph evaluator currently reads the in-memory snapshot. The planned persistent path uses recursive CTEs for traversals where the model permits them.
+The embedded library reads the active policy and relationships from one Turso snapshot, then evaluates the graph in Clojure. The dedicated grant API, metadata and model activation APIs, REST server, and sync are later work. For table usage and column details, see the [generated tenant ERD](docs/db/README.md).
+
+Core integration tests copy a closed, checkpointed Turso database with a fixed initial policy into a temporary directory per test. They exercise persistence across reopen, concurrent retries through one handle, tenant separation, and rollback on a database write failure.
 
 ## Contributor checks
 
@@ -89,4 +95,4 @@ Install the tools used by [CI](.github/workflows/check.yml). CI caches Maven dep
 | `bb erd` | Apply the packaged migrations to a fresh Turso database and regenerate the [database docs](docs/db/README.md) with tbls. |
 | `bb check` | Run model checks, Clojure tests, lint, and the database docs drift check. |
 
-Commit the regenerated `docs/db` directory along with schema changes. It includes the ERD, table documentation, and schema JSON. After Turso checkpoints and closes the temporary DB, tbls reads its SQLite-compatible file in read-only mode. CI compares the whole generated directory with the submitted files.
+Commit the regenerated `docs/db` directory along with schema changes. It includes the ERD, table documentation, and schema JSON. After Turso checkpoints and closes the temporary DB, tbls reads its SQLite-compatible file in read-only mode. Table and column descriptions come from [tbls configuration](.tbls.yml). CI compares the whole generated directory with the submitted files.

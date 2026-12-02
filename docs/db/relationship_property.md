@@ -2,6 +2,8 @@
 
 ## Description
 
+Immutable grant revision.
+
 <details>
 <summary><strong>Table Definition</strong></summary>
 

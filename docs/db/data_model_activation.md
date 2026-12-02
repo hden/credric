@@ -2,6 +2,8 @@
 
 ## Description
 
+Records the policy revision activated at bootstrap.
+
 <details>
 <summary><strong>Table Definition</strong></summary>
 

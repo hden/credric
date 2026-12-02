@@ -2,6 +2,8 @@
 
 ## Description
 
+Immutable policy definition read by the authorization evaluator.
+
 <details>
 <summary><strong>Table Definition</strong></summary>
 
@@ -18,7 +20,7 @@ CREATE TABLE data_model_property (id TEXT PRIMARY KEY NOT NULL, data_model_id TE
 | created_at | TEXT |  | false |  |  |  |
 | created_by_transaction_id | TEXT |  | false |  | [transaction](transaction.md) |  |
 | data_model_id | TEXT |  | false | [data_model](data_model.md) [data_model_activation](data_model_activation.md) | [data_model](data_model.md) |  |
-| definition_json | TEXT |  | false |  |  |  |
+| definition_json | TEXT |  | false |  |  | Relation declarations and permission rules in a JSON object. |
 | id | TEXT |  | false | [data_model](data_model.md) [data_model_activation](data_model_activation.md) |  |  |
 | revision | INTEGER |  | false |  |  |  |
 

@@ -2,6 +2,8 @@
 
 ## Description
 
+Immutable revoke revision.
+
 <details>
 <summary><strong>Table Definition</strong></summary>
 
