@@ -1,0 +1,11 @@
+module credric.identity
+import String ( length )
+
+data Authority = String
+    invariant length(value) > 0
+
+data ExternalId = String
+    invariant length(value) > 0
+
+data IdempotencyKey = String
+    invariant length(value) > 0
