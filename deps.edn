@@ -1,4 +1,7 @@
-{:paths ["src" "resources"]
- :deps {org.clojure/clojure {:mvn/version "1.12.3"}}
+{:paths ["src" "resources" "target/souther"]
+ :deps {org.clojure/clojure {:mvn/version "1.12.3"}
+        org.souther-lang/souther-runtime {:mvn/version "0.5.0"}}
  :aliases {:test {:extra-paths ["test"]
+                  :extra-deps {org.xerial/sqlite-jdbc {:mvn/version "3.53.4.0"}}
+                  :jvm-opts ["--enable-native-access=ALL-UNNAMED"]
                   :main-opts ["-m" "credric.test-runner"]}}}

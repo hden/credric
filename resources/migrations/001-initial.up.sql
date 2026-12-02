@@ -1,10 +1,8 @@
--- Proposed schema for one tenant database. The memory adapter does not use it.
-PRAGMA foreign_keys = ON;
-
 CREATE TABLE tenant (
     singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
     tenant_id TEXT NOT NULL UNIQUE
 );
+--;;
 
 CREATE TABLE operation_transaction (
     transaction_id TEXT PRIMARY KEY NOT NULL,
@@ -13,6 +11,7 @@ CREATE TABLE operation_transaction (
     recorded_at TEXT NOT NULL,
     request_id TEXT
 );
+--;;
 
 CREATE TABLE authorization_model (
     model_id TEXT PRIMARY KEY NOT NULL,
@@ -21,6 +20,7 @@ CREATE TABLE authorization_model (
     FOREIGN KEY (model_id, active_revision)
         REFERENCES model_revision (model_id, revision)
 );
+--;;
 
 CREATE TABLE model_revision (
     model_id TEXT NOT NULL REFERENCES authorization_model (model_id),
@@ -29,6 +29,7 @@ CREATE TABLE model_revision (
     transaction_id TEXT NOT NULL REFERENCES operation_transaction (transaction_id),
     PRIMARY KEY (model_id, revision)
 );
+--;;
 
 CREATE TABLE model_activation (
     model_id TEXT NOT NULL REFERENCES authorization_model (model_id),
@@ -38,6 +39,7 @@ CREATE TABLE model_activation (
     PRIMARY KEY (model_id, generation),
     FOREIGN KEY (model_id, revision) REFERENCES model_revision (model_id, revision)
 );
+--;;
 
 CREATE TABLE relationship (
     relationship_id TEXT PRIMARY KEY NOT NULL,
@@ -55,6 +57,7 @@ CREATE TABLE relationship (
     FOREIGN KEY (relationship_id, current_generation)
         REFERENCES relationship_version (relationship_id, generation)
 );
+--;;
 
 CREATE TABLE relationship_version (
     relationship_id TEXT NOT NULL REFERENCES relationship (relationship_id),
@@ -63,14 +66,17 @@ CREATE TABLE relationship_version (
     transaction_id TEXT NOT NULL REFERENCES operation_transaction (transaction_id),
     PRIMARY KEY (relationship_id, generation)
 );
+--;;
 
 CREATE INDEX relationship_active_by_target
     ON relationship (model_id, target_type, target_ref, relation_name)
     WHERE current_generation IS NOT NULL;
+--;;
 
 CREATE INDEX relationship_active_by_subject
     ON relationship (model_id, subject_type, subject_ref, subject_relation)
     WHERE current_generation IS NOT NULL;
+--;;
 
 CREATE TABLE metadata_entry (
     entry_id TEXT PRIMARY KEY NOT NULL,
@@ -87,6 +93,7 @@ CREATE TABLE metadata_entry (
     FOREIGN KEY (entry_id, current_generation)
         REFERENCES metadata_version (entry_id, generation)
 );
+--;;
 
 CREATE TABLE metadata_version (
     entry_id TEXT NOT NULL REFERENCES metadata_entry (entry_id),
@@ -98,10 +105,12 @@ CREATE TABLE metadata_version (
         OR (kind = 'tombstone' AND value_json IS NULL)),
     PRIMARY KEY (entry_id, generation)
 );
+--;;
 
 CREATE INDEX metadata_label_keys
     ON metadata_entry (target_kind, scope, owner_key, key_name)
     WHERE entry_kind = 'label' AND current_generation IS NOT NULL;
+--;;
 
 CREATE TABLE idempotency_receipt (
     actor_ref TEXT NOT NULL,
@@ -113,5 +122,6 @@ CREATE TABLE idempotency_receipt (
     expires_at TEXT NOT NULL,
     PRIMARY KEY (actor_ref, client_ref, idempotency_key)
 );
+--;;
 
 CREATE INDEX idempotency_receipt_expiry ON idempotency_receipt (expires_at);

@@ -1,0 +1,42 @@
+module credric.model.relationship exposing (
+    Generation, Head, Intent, EnsurePresent, EnsureAbsent,
+    Expectation, AnyGeneration, AtGeneration,
+    NoChange, AppendVersion, AppendTombstone, GenerationMismatch, GenerationExhausted,
+    decide
+)
+
+// The upper bound keeps the public generation token exact on both JVM and JS.
+data Generation = Int
+    invariant value >= 0 && value <= 9007199254740991
+
+data Head = { generation: Generation, present: Bool }
+    invariant Bool.not(present) || generation.value > 0
+
+data Intent = EnsurePresent | EnsureAbsent
+data Expectation = AnyGeneration | AtGeneration
+data AtGeneration = { generation: Generation }
+
+data AppendVersion = { generation: Generation }
+data AppendTombstone = { generation: Generation }
+
+behavior decide : (head: Head, intent: Intent, expected: Expectation)
+    -> NoChange | AppendVersion | AppendTombstone | GenerationMismatch | GenerationExhausted
+    constructs AppendVersion, AppendTombstone, Generation
+
+let matches (generation: Generation, expected: Expectation) =
+    match expected with
+        | AnyGeneration -> true
+        | AtGeneration { generation = wanted } -> generation.value == wanted.value
+
+let decide (head, intent, expected) = {
+    guard matches(head.generation, expected) else GenerationMismatch
+    let desired = match intent with
+        | EnsurePresent -> true
+        | EnsureAbsent -> false
+    guard Bool.not(head.present == desired) else NoChange
+    guard head.generation.value < 9007199254740991 else GenerationExhausted
+    let next = Generation(head.generation.value + 1)
+    if desired
+        then AppendVersion { generation = next }
+        else AppendTombstone { generation = next }
+}

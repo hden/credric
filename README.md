@@ -4,7 +4,14 @@ Credric is an embeddable relationship-based authorization library for multi-tena
 
 ## Try the prototype
 
-Run `clojure -M:test` with Clojure CLI and a JVM. The runnable prototype opens a separate in-memory store for each tenant and covers relationship writes, permission checks, and relationship history.
+The prototype requires JDK 25, Clojure CLI, and [Souther 0.5.0](https://github.com/souther-lang/souther/releases/tag/v0.5.0). From the repository root, compile the Souther model and its examples before running the Clojure suite.
+
+```sh
+souther compile -d target/souther model/relationship.sou model/relationship.examples.sou
+clojure -M:test
+```
+
+The prototype opens a separate in-memory store for each tenant and covers relationship writes, permission checks, and relationship history.
 
 ```clojure
 (require '[credric.core :as credric]
@@ -36,13 +43,21 @@ The prototype is for trusted in-process use. The host authenticates the actor an
 
 - Resources and principals are external references. The resource service owns resource existence. The identity provider owns principal identity. An OIDC user reference uses the verified issuer and subject. An external reference can participate in a relationship without a master row.
 - A grant is a relationship that binds a principal or a subject set to a resource through a declared role relation. Parent links and group membership are relationships too. Only the model's permission rules determine what a relation permits. Qualified names identify application-defined types, relations, permissions, and metadata keys.
-- Parse external data into domain values before evaluating policy. The pure `.cljc` code takes model state, relationships, and parsed commands. The application layer supplies storage, time, and ID generation. `model/identity.souther` sketches the initial Souther primitives. The prototype currently uses Clojure parsers, and the Souther decoder integration remains to be wired.
+- Parse external data into domain values before evaluating policy. The `.cljc` code evaluates the tenant model and coordinates the portable state transition. The application layer supplies storage, time, and ID generation. The JVM adapter uses generated Souther decoders and calls `decide` in [relationship.sou](model/relationship.sou). Souther distinguishes keeping an existing state, appending a version, appending a tombstone, a stale generation, and an exhausted generation. [Executable examples](model/relationship.examples.sou) are checked at model compilation. The tenant policy, receipt lookup, and transaction stay in Clojure.
 - Writes use immutable versions and tombstones. A successful change advances the current-state pointer and its generation. The transaction records the actor and optional API client. A matching replay returns the recorded outcome, even after later changes. An already-satisfied write creates no version. The in-memory adapter commits the state and receipt together with CAS.
 - API failures use Cognitect Anomalies categories and qualified error codes. A successful permission check can return `{:allowed false}`.
 
 ## Persistence and deployment
 
-`resources/schema.sql` is the proposed physical schema for one tenant DB. It includes separate rows for current state, versions, transactions, and idempotency receipts. Metadata is scoped to `system`, `user`, or `app` and attaches to a stable target key. It can label an external reference before that reference appears in any relationship. Read APIs can filter by qualified label key and owner scope.
+The [initial SQL migration](resources/migrations/001-initial.up.sql) installs the physical schema for one tenant DB. It includes current state, versions, transactions, receipts, and metadata scoped to `system`, `user`, or `app`. Metadata attaches to a stable target key, so an external reference can carry labels before it appears in a relationship.
+
+### Database migrations
+
+`credric.migrations/migrate!` takes capabilities for one database. The [ordered manifest](resources/migrations.edn) declares the shipped migrations. Inside the adapter's serialized write transaction, the migrator checks the applied IDs and SHA-256 checksums, runs the pending SQL, and records it in `schema_migration`. A rerun with the same manifest is a no-op. Edit the schema by appending a migration, using a line containing only `--;;` to delimit SQL statements.
+
+Enable foreign-key enforcement on each database connection before beginning a migration. Standalone deployment should run the migrator at the tenant's commit authority before serving against the upgraded schema. In an embedded deployment the host can call the same entry point. Replicas receive schema changes through synchronization. Changes to a tenant's authorization rules still go through model revisions and activation.
+
+The manifest and ledger follow [Duct's migration component](https://duct-framework.org/docs/#_sql_migrations) and [Ragtime's ordered migration model](https://github.com/weavejester/ragtime). The runner uses this project's transaction capability so one connection can commit or roll back both DDL and ledger entries. The tests exercise that contract with SQLite JDBC.
 
 | Planned entry point | How it uses the Clojure core |
 |---|---|
@@ -51,4 +66,4 @@ The prototype is for trusted in-process use. The host authenticates the actor an
 | Combined deployment | Keeps copies of one logical tenant DB in sync through Turso Cloud or `linear`. The initial design uses one commit authority per tenant and allows local checks against a synchronized snapshot. A caller requiring a just-committed revocation needs a sufficiently recent snapshot or a check at the commit authority. |
 | Future Node.js library | Shares portable logic through ClojureScript, uses the Node Turso SDK for persistence, and verifies behavior against the same fixtures as the JVM implementation. |
 
-The native Turso adapter, Souther-generated decoder, persistent metadata, model activation, REST server, and sync are implementation work beyond this prototype. The native adapter needs an integration test for atomic receipt, history, and generation updates. The graph evaluator currently reads the in-memory snapshot. The planned persistent path uses recursive CTEs for traversals where the model permits them.
+The native Turso adapter, persistent metadata and model activation APIs, REST server, and sync are implementation work beyond this prototype. The native adapter needs an integration test for atomic receipt, history, and generation updates. The graph evaluator currently reads the in-memory snapshot. The planned persistent path uses recursive CTEs for traversals where the model permits them.

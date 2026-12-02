@@ -1,7 +1,8 @@
 (ns credric.core
   (:require [credric.domain :as domain]
             [credric.policy :as policy]
-            [credric.relationship :as relationship]))
+            [credric.relationship :as relationship]
+            [credric.souther :as souther]))
 
 (defn check
   "Evaluate permissions using a single tenant snapshot."
@@ -21,7 +22,7 @@
     (if (:cognitect.anomalies/category command)
       command
       (let [transaction {:transaction-id (new-id) :recorded-at (now)}]
-        (transact! #(relationship/apply-write % command transaction))))))
+        (transact! #(relationship/apply-write % command transaction souther/decide-relationship))))))
 
 (defn history
   "Read immutable relationship history with the recorded actor for each change."
