@@ -24,9 +24,9 @@
                   second-tenant (turso/connect (file "second.db"))]
         (doseq [connection [first-tenant second-tenant]]
           (let [database (turso/capabilities connection)]
-            (is (= ["001-initial"] (migrations/migrate! database)))
+            (is (= ["001-initial" "002-atomic-records"] (migrations/migrate! database)))
             (is (= [] (migrations/migrate! database)))
-            (is (= [{:id "001-initial"}]
+            (is (= [{:id "001-initial"} {:id "002-atomic-records"}]
                    (turso/query! connection ["SELECT id FROM schema_migration"])))
             (is (= [{:name "relationship"}]
                    (turso/query! connection ["SELECT name FROM sqlite_schema WHERE name = 'relationship'"])))
@@ -56,13 +56,56 @@
           (migrations/migrate! database initial)
           (is (thrown? SQLException
                        (migrations/migrate! database
-                                            (conj initial {:id "002-broken"
+                                            (conj initial {:id "003-broken"
                                                            :sql (str "CREATE TABLE probe (id INTEGER);\n"
                                                                      "--;;\n"
                                                                      "INSERT INTO missing VALUES(1);")}))))
           (is (empty? (turso/query! connection ["SELECT name FROM sqlite_schema WHERE name = 'probe'"])))
-          (is (= [{:id "001-initial"}]
+          (is (= [{:id "001-initial"} {:id "002-atomic-records"}]
                  (turso/query! connection ["SELECT id FROM schema_migration"])))
-          (is (= ["002-broken"]
+          (is (= ["003-broken"]
                  (migrations/migrate! database
-                                      (conj initial {:id "002-broken" :sql "CREATE TABLE probe (id INTEGER);"})))))))))
+                                      (conj initial {:id "003-broken" :sql "CREATE TABLE probe (id INTEGER);"})))))))))
+
+(deftest atomic-records-upgrade-preserves-existing-write-history
+  (with-tenant-files
+    (fn [file]
+      (with-open [connection (turso/connect (file "tenant.db"))]
+        (let [database (turso/capabilities connection)
+              migrations (migrations/bundled-migrations)
+              query! (partial turso/query! connection)
+              execute! (partial turso/execute! connection)]
+          (is (= ["001-initial"] (migrations/migrate! database (subvec migrations 0 1))))
+          (doseq [sql ["INSERT INTO tenant VALUES (1, 'acme')"
+                       "INSERT INTO operation_transaction (transaction_id, actor_ref, recorded_at) VALUES ('apply', 'aya', '2026-01-01'), ('revoke', 'aya', '2026-01-02')"
+                       "INSERT INTO authorization_model (model_id) VALUES ('docs')"
+                       "INSERT INTO model_revision VALUES ('docs', 1, '{}', 'apply')"
+                       "INSERT INTO model_activation VALUES ('docs', 1, 1, 'apply')"
+                       "UPDATE authorization_model SET active_revision=1, generation=1"
+                       "INSERT INTO relationship (relationship_id, model_id, target_type, target_ref, relation_name, subject_type, subject_ref) VALUES ('active', 'docs', 'docs/report', '42', 'docs/editor', 'identity/user', 'aya'), ('revoked', 'docs', 'docs/report', '43', 'docs/editor', 'identity/user', 'aya')"
+                       "INSERT INTO relationship_version VALUES ('active', 1, 'attributes', 'apply'), ('revoked', 1, 'attributes', 'apply'), ('revoked', 2, 'tombstone', 'revoke')"
+                       "UPDATE relationship SET generation=1, current_generation=1 WHERE relationship_id='active'"
+                       "UPDATE relationship SET generation=2 WHERE relationship_id='revoked'"
+                       "INSERT INTO metadata_entry (entry_id, target_kind, target_key, scope, owner_key, entry_kind, key_name) VALUES ('label', 'resource', '42', 'app', 'app-a', 'label', 'docs/color')"
+                       "INSERT INTO metadata_version VALUES ('label', 1, 'attributes', '\"red\"', 'apply')"
+                       "UPDATE metadata_entry SET generation=1, current_generation=1"
+                       "INSERT INTO idempotency_receipt (actor_ref, idempotency_key, intent_json, outcome_json, transaction_id, expires_at) VALUES ('aya', 'applied', '{}', '{\"generation\":1}', 'apply', '2026-02-01'), ('aya', 'no-op', '{}', '{\"generation\":2}', NULL, '2026-02-01')"]]
+            (execute! [sql]))
+          (is (= ["002-atomic-records"] (migrations/migrate! database)))
+          (is (= [{:id "acme"}] (query! ["SELECT id FROM tenant"])))
+          (is (= [{:definition_json "{}" :created_by_transaction_id "apply"}]
+                 (query! ["SELECT p.definition_json, p.created_by_transaction_id FROM data_model d JOIN data_model_property p ON p.id = d.current_property_id"])))
+          (is (= [{:id "active" :revision 1 :created_by_transaction_id "apply"}]
+                 (query! ["SELECT r.id, p.revision, p.created_by_transaction_id FROM relationship r JOIN relationship_property p ON p.id = r.current_property_id"])))
+          (is (= [{:relationship_id "revoked" :revision 2 :created_by_transaction_id "revoke"}]
+                 (query! ["SELECT relationship_id, revision, created_by_transaction_id FROM relationship_tombstone"])))
+          (is (= [{:value_json "\"red\""}]
+                 (query! ["SELECT p.value_json FROM metadata m JOIN metadata_property p ON p.id = m.current_property_id"])))
+          (is (= [{:id "apply" :changed 1 :generation 1}]
+                 (query! ["SELECT id, changed, generation FROM write_transaction WHERE idempotency_key = 'applied'"])))
+          (is (= [{:changed 0 :generation 2 :created_at nil}]
+                 (query! ["SELECT changed, generation, created_at FROM write_transaction WHERE idempotency_key = 'no-op'"])))
+          (is (thrown? SQLException
+                       (execute! ["UPDATE relationship SET generation = 1, current_property_id = (SELECT current_property_id FROM relationship WHERE id = 'active') WHERE id = 'revoked'"])))
+          (is (empty? (query! ["SELECT name FROM sqlite_schema WHERE name LIKE 'legacy_%' OR name = 'idempotency_receipt'"])))
+          (is (empty? (query! ["PRAGMA foreign_key_check"]))))))))

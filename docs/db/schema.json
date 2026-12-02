@@ -2,12 +2,17 @@
   "name": "tenant.db",
   "tables": [
     {
-      "name": "authorization_model",
+      "name": "data_model",
       "type": "table",
       "columns": [
         {
-          "name": "active_revision",
-          "type": "INTEGER",
+          "name": "created_at",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "current_property_id",
+          "type": "TEXT",
           "nullable": true
         },
         {
@@ -17,18 +22,18 @@
           "default": "0"
         },
         {
-          "name": "model_id",
+          "name": "id",
           "type": "TEXT",
           "nullable": false
         }
       ],
       "indexes": [
         {
-          "name": "sqlite_autoindex_authorization_model_1",
-          "def": "PRIMARY KEY (model_id)",
-          "table": "authorization_model",
+          "name": "sqlite_autoindex_data_model_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "data_model",
           "columns": [
-            "model_id"
+            "id"
           ]
         }
       ],
@@ -36,88 +41,316 @@
         {
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (model_id, active_revision) REFERENCES model_revision (model_id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "authorization_model",
-          "referenced_table": "model_revision",
+          "def": "FOREIGN KEY (id, current_property_id) REFERENCES data_model_property (data_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "data_model",
+          "referenced_table": "data_model_property",
           "columns": [
-            "model_id",
-            "active_revision"
+            "id",
+            "current_property_id"
           ],
           "referenced_columns": [
-            "model_id",
+            "data_model_id",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_data_model_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "data_model",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE data_model (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, FOREIGN KEY (id, current_property_id) REFERENCES data_model_property (data_model_id, id))"
+    },
+    {
+      "name": "data_model_activation",
+      "type": "table",
+      "columns": [
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "created_by_transaction_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "data_model_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "data_model_property_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "generation",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_data_model_activation_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "data_model_activation",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_data_model_activation_2",
+          "def": "UNIQUE (data_model_id, generation)",
+          "table": "data_model_activation",
+          "columns": [
+            "data_model_id",
+            "generation"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (data_model_id, data_model_property_id) REFERENCES data_model_property (data_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "data_model_activation",
+          "referenced_table": "data_model_property",
+          "columns": [
+            "data_model_id",
+            "data_model_property_id"
+          ],
+          "referenced_columns": [
+            "data_model_id",
+            "id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "data_model_activation",
+          "referenced_table": "write_transaction",
+          "columns": [
+            "created_by_transaction_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "data_model_activation",
+          "referenced_table": "data_model",
+          "columns": [
+            "data_model_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_data_model_activation_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "data_model_activation",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_data_model_activation_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data_model_id, generation)",
+          "table": "data_model_activation",
+          "columns": [
+            "data_model_id",
+            "generation"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE data_model_activation (id TEXT PRIMARY KEY NOT NULL, data_model_id TEXT NOT NULL REFERENCES data_model (id), data_model_property_id TEXT NOT NULL, generation INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (data_model_id, generation), FOREIGN KEY (data_model_id, data_model_property_id) REFERENCES data_model_property (data_model_id, id))"
+    },
+    {
+      "name": "data_model_property",
+      "type": "table",
+      "columns": [
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "created_by_transaction_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "data_model_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "definition_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "revision",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_data_model_property_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "data_model_property",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_data_model_property_2",
+          "def": "UNIQUE (data_model_id, id)",
+          "table": "data_model_property",
+          "columns": [
+            "data_model_id",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_data_model_property_3",
+          "def": "UNIQUE (data_model_id, revision)",
+          "table": "data_model_property",
+          "columns": [
+            "data_model_id",
             "revision"
           ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "data_model_property",
+          "referenced_table": "write_transaction",
+          "columns": [
+            "created_by_transaction_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
         },
         {
-          "name": "sqlite_autoindex_authorization_model_1",
-          "type": "PRIMARY KEY",
-          "def": "PRIMARY KEY (model_id)",
-          "table": "authorization_model",
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "data_model_property",
+          "referenced_table": "data_model",
           "columns": [
-            "model_id"
+            "data_model_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_data_model_property_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "data_model_property",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_data_model_property_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data_model_id, id)",
+          "table": "data_model_property",
+          "columns": [
+            "data_model_id",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_data_model_property_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data_model_id, revision)",
+          "table": "data_model_property",
+          "columns": [
+            "data_model_id",
+            "revision"
           ]
         }
       ],
-      "def": "CREATE TABLE authorization_model (model_id TEXT PRIMARY KEY NOT NULL, active_revision INTEGER, generation INTEGER NOT NULL DEFAULT 0, FOREIGN KEY (model_id, active_revision) REFERENCES model_revision (model_id, revision))"
+      "def": "CREATE TABLE data_model_property (id TEXT PRIMARY KEY NOT NULL, data_model_id TEXT NOT NULL REFERENCES data_model (id), revision INTEGER NOT NULL, definition_json TEXT NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (data_model_id, id), UNIQUE (data_model_id, revision))"
     },
     {
-      "name": "idempotency_receipt",
+      "name": "data_model_tombstone",
       "type": "table",
       "columns": [
         {
-          "name": "actor_ref",
+          "name": "created_at",
           "type": "TEXT",
           "nullable": false
         },
         {
-          "name": "client_ref",
-          "type": "TEXT",
-          "nullable": false,
-          "default": "''"
-        },
-        {
-          "name": "expires_at",
+          "name": "created_by_transaction_id",
           "type": "TEXT",
           "nullable": false
         },
         {
-          "name": "idempotency_key",
+          "name": "data_model_id",
           "type": "TEXT",
           "nullable": false
         },
         {
-          "name": "intent_json",
+          "name": "id",
           "type": "TEXT",
           "nullable": false
         },
         {
-          "name": "outcome_json",
-          "type": "TEXT",
+          "name": "revision",
+          "type": "INTEGER",
           "nullable": false
-        },
-        {
-          "name": "transaction_id",
-          "type": "TEXT",
-          "nullable": true
         }
       ],
       "indexes": [
         {
-          "name": "idempotency_receipt_expiry",
-          "def": "CREATE INDEX idempotency_receipt_expiry ON idempotency_receipt (expires_at)",
-          "table": "idempotency_receipt",
+          "name": "sqlite_autoindex_data_model_tombstone_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "data_model_tombstone",
           "columns": [
-            "expires_at"
+            "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_idempotency_receipt_1",
-          "def": "PRIMARY KEY (actor_ref, client_ref, idempotency_key)",
-          "table": "idempotency_receipt",
+          "name": "sqlite_autoindex_data_model_tombstone_2",
+          "def": "UNIQUE (data_model_id, revision)",
+          "table": "data_model_tombstone",
           "columns": [
-            "actor_ref",
-            "client_ref",
-            "idempotency_key"
+            "data_model_id",
+            "revision"
           ]
         }
       ],
@@ -125,48 +358,64 @@
         {
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (transaction_id) REFERENCES operation_transaction (transaction_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "idempotency_receipt",
-          "referenced_table": "operation_transaction",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "data_model_tombstone",
+          "referenced_table": "write_transaction",
           "columns": [
-            "transaction_id"
+            "created_by_transaction_id"
           ],
           "referenced_columns": [
-            "transaction_id"
+            "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_idempotency_receipt_1",
-          "type": "PRIMARY KEY",
-          "def": "PRIMARY KEY (actor_ref, client_ref, idempotency_key)",
-          "table": "idempotency_receipt",
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "data_model_tombstone",
+          "referenced_table": "data_model",
           "columns": [
-            "actor_ref",
-            "client_ref",
-            "idempotency_key"
+            "data_model_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_data_model_tombstone_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "data_model_tombstone",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_data_model_tombstone_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (data_model_id, revision)",
+          "table": "data_model_tombstone",
+          "columns": [
+            "data_model_id",
+            "revision"
           ]
         }
       ],
-      "def": "CREATE TABLE idempotency_receipt (actor_ref TEXT NOT NULL, client_ref TEXT NOT NULL DEFAULT '', idempotency_key TEXT NOT NULL, intent_json TEXT NOT NULL, outcome_json TEXT NOT NULL, transaction_id TEXT REFERENCES operation_transaction (transaction_id), expires_at TEXT NOT NULL, PRIMARY KEY (actor_ref, client_ref, idempotency_key))"
+      "def": "CREATE TABLE data_model_tombstone (id TEXT PRIMARY KEY NOT NULL, data_model_id TEXT NOT NULL REFERENCES data_model (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (data_model_id, revision))"
     },
     {
-      "name": "metadata_entry",
+      "name": "metadata",
       "type": "table",
       "columns": [
         {
-          "name": "current_generation",
-          "type": "INTEGER",
+          "name": "created_at",
+          "type": "TEXT",
           "nullable": true
         },
         {
-          "name": "entry_id",
+          "name": "current_property_id",
           "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "entry_kind",
-          "type": "TEXT",
-          "nullable": false
+          "nullable": true
         },
         {
           "name": "generation",
@@ -175,12 +424,22 @@
           "default": "0"
         },
         {
-          "name": "key_name",
+          "name": "id",
           "type": "TEXT",
           "nullable": false
         },
         {
-          "name": "owner_key",
+          "name": "kind",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "owner_ref",
           "type": "TEXT",
           "nullable": false
         },
@@ -190,47 +449,47 @@
           "nullable": false
         },
         {
-          "name": "target_key",
+          "name": "target_kind",
           "type": "TEXT",
           "nullable": false
         },
         {
-          "name": "target_kind",
+          "name": "target_ref",
           "type": "TEXT",
           "nullable": false
         }
       ],
       "indexes": [
         {
-          "name": "metadata_label_keys",
-          "def": "CREATE INDEX metadata_label_keys ON metadata_entry (target_kind, scope, owner_key, key_name) WHERE entry_kind = 'label' AND current_generation IS NOT NULL",
-          "table": "metadata_entry",
+          "name": "metadata_current_by_label",
+          "def": "CREATE INDEX metadata_current_by_label ON metadata (target_kind, scope, owner_ref, name) WHERE current_property_id IS NOT NULL AND kind = 'label'",
+          "table": "metadata",
           "columns": [
             "target_kind",
             "scope",
-            "owner_key",
-            "key_name"
+            "owner_ref",
+            "name"
           ]
         },
         {
-          "name": "sqlite_autoindex_metadata_entry_1",
-          "def": "PRIMARY KEY (entry_id)",
-          "table": "metadata_entry",
+          "name": "sqlite_autoindex_metadata_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "metadata",
           "columns": [
-            "entry_id"
+            "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_metadata_entry_2",
-          "def": "UNIQUE (target_kind, target_key, scope, owner_key, entry_kind, key_name)",
-          "table": "metadata_entry",
+          "name": "sqlite_autoindex_metadata_2",
+          "def": "UNIQUE (target_kind, target_ref, scope, owner_ref, kind, name)",
+          "table": "metadata",
           "columns": [
             "target_kind",
-            "target_key",
+            "target_ref",
             "scope",
-            "owner_key",
-            "entry_kind",
-            "key_name"
+            "owner_ref",
+            "kind",
+            "name"
           ]
         }
       ],
@@ -239,7 +498,7 @@
           "name": "-",
           "type": "CHECK",
           "def": "CHECK (scope IN ('system', 'user', 'app'))",
-          "table": "metadata_entry",
+          "table": "metadata",
           "columns": [
             "scope"
           ]
@@ -247,120 +506,8 @@
         {
           "name": "-",
           "type": "CHECK",
-          "def": "CHECK (entry_kind IN ('label', 'attribute'))",
-          "table": "metadata_entry",
-          "columns": [
-            "entry_kind"
-          ]
-        },
-        {
-          "name": "-",
-          "type": "CHECK",
-          "def": "CHECK (current_generation = generation)",
-          "table": "metadata_entry",
-          "columns": [
-            "generation",
-            "current_generation"
-          ]
-        },
-        {
-          "name": "-",
-          "type": "CHECK",
-          "def": "CHECK (scope \u003c\u003e 'system' OR owner_key = 'system')",
-          "table": "metadata_entry",
-          "columns": [
-            "scope",
-            "owner_key"
-          ]
-        },
-        {
-          "name": "- (Foreign key ID: 0)",
-          "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (entry_id, current_generation) REFERENCES metadata_version (entry_id, generation) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "metadata_entry",
-          "referenced_table": "metadata_version",
-          "columns": [
-            "entry_id",
-            "current_generation"
-          ],
-          "referenced_columns": [
-            "entry_id",
-            "generation"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_metadata_entry_1",
-          "type": "PRIMARY KEY",
-          "def": "PRIMARY KEY (entry_id)",
-          "table": "metadata_entry",
-          "columns": [
-            "entry_id"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_metadata_entry_2",
-          "type": "UNIQUE",
-          "def": "UNIQUE (target_kind, target_key, scope, owner_key, entry_kind, key_name)",
-          "table": "metadata_entry",
-          "columns": [
-            "target_kind",
-            "target_key",
-            "scope",
-            "owner_key",
-            "entry_kind",
-            "key_name"
-          ]
-        }
-      ],
-      "def": "CREATE TABLE metadata_entry (entry_id TEXT PRIMARY KEY NOT NULL, target_kind TEXT NOT NULL, target_key TEXT NOT NULL, scope TEXT NOT NULL CHECK (scope IN ('system', 'user', 'app')), owner_key TEXT NOT NULL, entry_kind TEXT NOT NULL CHECK (entry_kind IN ('label', 'attribute')), key_name TEXT NOT NULL, generation INTEGER NOT NULL DEFAULT 0, current_generation INTEGER CHECK (current_generation = generation), CHECK (scope \u003c\u003e 'system' OR owner_key = 'system'), UNIQUE (target_kind, target_key, scope, owner_key, entry_kind, key_name), FOREIGN KEY (entry_id, current_generation) REFERENCES metadata_version (entry_id, generation))"
-    },
-    {
-      "name": "metadata_version",
-      "type": "table",
-      "columns": [
-        {
-          "name": "entry_id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "generation",
-          "type": "INTEGER",
-          "nullable": false
-        },
-        {
-          "name": "kind",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "transaction_id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "value_json",
-          "type": "TEXT",
-          "nullable": true
-        }
-      ],
-      "indexes": [
-        {
-          "name": "sqlite_autoindex_metadata_version_1",
-          "def": "PRIMARY KEY (entry_id, generation)",
-          "table": "metadata_version",
-          "columns": [
-            "entry_id",
-            "generation"
-          ]
-        }
-      ],
-      "constraints": [
-        {
-          "name": "-",
-          "type": "CHECK",
-          "def": "CHECK (kind IN ('attributes', 'tombstone'))",
-          "table": "metadata_version",
+          "def": "CHECK (kind IN ('label', 'attribute'))",
+          "table": "metadata",
           "columns": [
             "kind"
           ]
@@ -368,63 +515,77 @@
         {
           "name": "-",
           "type": "CHECK",
-          "def": "CHECK ((kind = 'attributes' AND value_json IS NOT NULL) OR (kind = 'tombstone' AND value_json IS NULL))",
-          "table": "metadata_version",
+          "def": "CHECK (scope \u003c\u003e 'system' OR owner_ref = 'system')",
+          "table": "metadata",
           "columns": [
+            "scope",
+            "owner_ref"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id, current_property_id, generation) REFERENCES metadata_property (metadata_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "metadata",
+          "referenced_table": "metadata_property",
+          "columns": [
+            "id",
+            "current_property_id",
+            "generation"
+          ],
+          "referenced_columns": [
+            "metadata_id",
+            "id",
+            "revision"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_metadata_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "metadata",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_metadata_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (target_kind, target_ref, scope, owner_ref, kind, name)",
+          "table": "metadata",
+          "columns": [
+            "target_kind",
+            "target_ref",
+            "scope",
+            "owner_ref",
             "kind",
-            "value_json"
-          ]
-        },
-        {
-          "name": "- (Foreign key ID: 0)",
-          "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (transaction_id) REFERENCES operation_transaction (transaction_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "metadata_version",
-          "referenced_table": "operation_transaction",
-          "columns": [
-            "transaction_id"
-          ],
-          "referenced_columns": [
-            "transaction_id"
-          ]
-        },
-        {
-          "name": "- (Foreign key ID: 1)",
-          "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (entry_id) REFERENCES metadata_entry (entry_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "metadata_version",
-          "referenced_table": "metadata_entry",
-          "columns": [
-            "entry_id"
-          ],
-          "referenced_columns": [
-            "entry_id"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_metadata_version_1",
-          "type": "PRIMARY KEY",
-          "def": "PRIMARY KEY (entry_id, generation)",
-          "table": "metadata_version",
-          "columns": [
-            "entry_id",
-            "generation"
+            "name"
           ]
         }
       ],
-      "def": "CREATE TABLE metadata_version (entry_id TEXT NOT NULL REFERENCES metadata_entry (entry_id), generation INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('attributes', 'tombstone')), value_json TEXT, transaction_id TEXT NOT NULL REFERENCES operation_transaction (transaction_id), CHECK ((kind = 'attributes' AND value_json IS NOT NULL)\n        OR (kind = 'tombstone' AND value_json IS NULL)), PRIMARY KEY (entry_id, generation))"
+      "def": "CREATE TABLE metadata (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, target_kind TEXT NOT NULL, target_ref TEXT NOT NULL, scope TEXT NOT NULL CHECK (scope IN ('system', 'user', 'app')), owner_ref TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('label', 'attribute')), name TEXT NOT NULL, CHECK (scope \u003c\u003e 'system' OR owner_ref = 'system'), UNIQUE (target_kind, target_ref, scope, owner_ref, kind, name), FOREIGN KEY (id, current_property_id, generation) REFERENCES metadata_property (metadata_id, id, revision))"
     },
     {
-      "name": "model_activation",
+      "name": "metadata_property",
       "type": "table",
       "columns": [
         {
-          "name": "generation",
-          "type": "INTEGER",
+          "name": "created_at",
+          "type": "TEXT",
           "nullable": false
         },
         {
-          "name": "model_id",
+          "name": "created_by_transaction_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "metadata_id",
           "type": "TEXT",
           "nullable": false
         },
@@ -434,19 +595,37 @@
           "nullable": false
         },
         {
-          "name": "transaction_id",
+          "name": "value_json",
           "type": "TEXT",
           "nullable": false
         }
       ],
       "indexes": [
         {
-          "name": "sqlite_autoindex_model_activation_1",
-          "def": "PRIMARY KEY (model_id, generation)",
-          "table": "model_activation",
+          "name": "sqlite_autoindex_metadata_property_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "metadata_property",
           "columns": [
-            "model_id",
-            "generation"
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_metadata_property_2",
+          "def": "UNIQUE (metadata_id, id, revision)",
+          "table": "metadata_property",
+          "columns": [
+            "metadata_id",
+            "id",
+            "revision"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_metadata_property_3",
+          "def": "UNIQUE (metadata_id, revision)",
+          "table": "metadata_property",
+          "columns": [
+            "metadata_id",
+            "revision"
           ]
         }
       ],
@@ -454,68 +633,83 @@
         {
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (model_id, revision) REFERENCES model_revision (model_id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "model_activation",
-          "referenced_table": "model_revision",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "metadata_property",
+          "referenced_table": "write_transaction",
           "columns": [
-            "model_id",
-            "revision"
+            "created_by_transaction_id"
           ],
           "referenced_columns": [
-            "model_id",
-            "revision"
+            "id"
           ]
         },
         {
           "name": "- (Foreign key ID: 1)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (transaction_id) REFERENCES operation_transaction (transaction_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "model_activation",
-          "referenced_table": "operation_transaction",
+          "def": "FOREIGN KEY (metadata_id) REFERENCES metadata (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "metadata_property",
+          "referenced_table": "metadata",
           "columns": [
-            "transaction_id"
+            "metadata_id"
           ],
           "referenced_columns": [
-            "transaction_id"
+            "id"
           ]
         },
         {
-          "name": "- (Foreign key ID: 2)",
-          "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (model_id) REFERENCES authorization_model (model_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "model_activation",
-          "referenced_table": "authorization_model",
-          "columns": [
-            "model_id"
-          ],
-          "referenced_columns": [
-            "model_id"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_model_activation_1",
+          "name": "sqlite_autoindex_metadata_property_1",
           "type": "PRIMARY KEY",
-          "def": "PRIMARY KEY (model_id, generation)",
-          "table": "model_activation",
+          "def": "PRIMARY KEY (id)",
+          "table": "metadata_property",
           "columns": [
-            "model_id",
-            "generation"
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_metadata_property_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (metadata_id, id, revision)",
+          "table": "metadata_property",
+          "columns": [
+            "metadata_id",
+            "id",
+            "revision"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_metadata_property_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (metadata_id, revision)",
+          "table": "metadata_property",
+          "columns": [
+            "metadata_id",
+            "revision"
           ]
         }
       ],
-      "def": "CREATE TABLE model_activation (model_id TEXT NOT NULL REFERENCES authorization_model (model_id), generation INTEGER NOT NULL, revision INTEGER NOT NULL, transaction_id TEXT NOT NULL REFERENCES operation_transaction (transaction_id), PRIMARY KEY (model_id, generation), FOREIGN KEY (model_id, revision) REFERENCES model_revision (model_id, revision))"
+      "def": "CREATE TABLE metadata_property (id TEXT PRIMARY KEY NOT NULL, metadata_id TEXT NOT NULL REFERENCES metadata (id), revision INTEGER NOT NULL, value_json TEXT NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (metadata_id, id, revision), UNIQUE (metadata_id, revision))"
     },
     {
-      "name": "model_revision",
+      "name": "metadata_tombstone",
       "type": "table",
       "columns": [
         {
-          "name": "definition_json",
+          "name": "created_at",
           "type": "TEXT",
           "nullable": false
         },
         {
-          "name": "model_id",
+          "name": "created_by_transaction_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "metadata_id",
           "type": "TEXT",
           "nullable": false
         },
@@ -523,20 +717,23 @@
           "name": "revision",
           "type": "INTEGER",
           "nullable": false
-        },
-        {
-          "name": "transaction_id",
-          "type": "TEXT",
-          "nullable": false
         }
       ],
       "indexes": [
         {
-          "name": "sqlite_autoindex_model_revision_1",
-          "def": "PRIMARY KEY (model_id, revision)",
-          "table": "model_revision",
+          "name": "sqlite_autoindex_metadata_tombstone_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "metadata_tombstone",
           "columns": [
-            "model_id",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_metadata_tombstone_2",
+          "def": "UNIQUE (metadata_id, revision)",
+          "table": "metadata_tombstone",
+          "columns": [
+            "metadata_id",
             "revision"
           ]
         }
@@ -545,103 +742,69 @@
         {
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (transaction_id) REFERENCES operation_transaction (transaction_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "model_revision",
-          "referenced_table": "operation_transaction",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "metadata_tombstone",
+          "referenced_table": "write_transaction",
           "columns": [
-            "transaction_id"
+            "created_by_transaction_id"
           ],
           "referenced_columns": [
-            "transaction_id"
+            "id"
           ]
         },
         {
           "name": "- (Foreign key ID: 1)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (model_id) REFERENCES authorization_model (model_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "model_revision",
-          "referenced_table": "authorization_model",
+          "def": "FOREIGN KEY (metadata_id) REFERENCES metadata (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "metadata_tombstone",
+          "referenced_table": "metadata",
           "columns": [
-            "model_id"
+            "metadata_id"
           ],
           "referenced_columns": [
-            "model_id"
+            "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_model_revision_1",
+          "name": "sqlite_autoindex_metadata_tombstone_1",
           "type": "PRIMARY KEY",
-          "def": "PRIMARY KEY (model_id, revision)",
-          "table": "model_revision",
+          "def": "PRIMARY KEY (id)",
+          "table": "metadata_tombstone",
           "columns": [
-            "model_id",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_metadata_tombstone_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (metadata_id, revision)",
+          "table": "metadata_tombstone",
+          "columns": [
+            "metadata_id",
             "revision"
           ]
         }
       ],
-      "def": "CREATE TABLE model_revision (model_id TEXT NOT NULL REFERENCES authorization_model (model_id), revision INTEGER NOT NULL, definition_json TEXT NOT NULL, transaction_id TEXT NOT NULL REFERENCES operation_transaction (transaction_id), PRIMARY KEY (model_id, revision))"
-    },
-    {
-      "name": "operation_transaction",
-      "type": "table",
-      "columns": [
-        {
-          "name": "actor_ref",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "client_ref",
-          "type": "TEXT",
-          "nullable": true
-        },
-        {
-          "name": "recorded_at",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "request_id",
-          "type": "TEXT",
-          "nullable": true
-        },
-        {
-          "name": "transaction_id",
-          "type": "TEXT",
-          "nullable": false
-        }
-      ],
-      "indexes": [
-        {
-          "name": "sqlite_autoindex_operation_transaction_1",
-          "def": "PRIMARY KEY (transaction_id)",
-          "table": "operation_transaction",
-          "columns": [
-            "transaction_id"
-          ]
-        }
-      ],
-      "constraints": [
-        {
-          "name": "sqlite_autoindex_operation_transaction_1",
-          "type": "PRIMARY KEY",
-          "def": "PRIMARY KEY (transaction_id)",
-          "table": "operation_transaction",
-          "columns": [
-            "transaction_id"
-          ]
-        }
-      ],
-      "def": "CREATE TABLE operation_transaction (transaction_id TEXT PRIMARY KEY NOT NULL, actor_ref TEXT NOT NULL, client_ref TEXT, recorded_at TEXT NOT NULL, request_id TEXT)"
+      "def": "CREATE TABLE metadata_tombstone (id TEXT PRIMARY KEY NOT NULL, metadata_id TEXT NOT NULL REFERENCES metadata (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (metadata_id, revision))"
     },
     {
       "name": "relationship",
       "type": "table",
       "columns": [
         {
-          "name": "current_generation",
-          "type": "INTEGER",
+          "name": "created_at",
+          "type": "TEXT",
           "nullable": true
+        },
+        {
+          "name": "current_property_id",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "data_model_id",
+          "type": "TEXT",
+          "nullable": false
         },
         {
           "name": "generation",
@@ -650,7 +813,7 @@
           "default": "0"
         },
         {
-          "name": "model_id",
+          "name": "id",
           "type": "TEXT",
           "nullable": false
         },
@@ -660,17 +823,12 @@
           "nullable": false
         },
         {
-          "name": "relationship_id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
           "name": "subject_ref",
           "type": "TEXT",
           "nullable": false
         },
         {
-          "name": "subject_relation",
+          "name": "subject_relation_name",
           "type": "TEXT",
           "nullable": false,
           "default": "''"
@@ -693,22 +851,22 @@
       ],
       "indexes": [
         {
-          "name": "relationship_active_by_subject",
-          "def": "CREATE INDEX relationship_active_by_subject ON relationship (model_id, subject_type, subject_ref, subject_relation) WHERE current_generation IS NOT NULL",
+          "name": "relationship_current_by_subject",
+          "def": "CREATE INDEX relationship_current_by_subject ON relationship (data_model_id, subject_type, subject_ref, subject_relation_name) WHERE current_property_id IS NOT NULL",
           "table": "relationship",
           "columns": [
-            "model_id",
+            "data_model_id",
             "subject_type",
             "subject_ref",
-            "subject_relation"
+            "subject_relation_name"
           ]
         },
         {
-          "name": "relationship_active_by_target",
-          "def": "CREATE INDEX relationship_active_by_target ON relationship (model_id, target_type, target_ref, relation_name) WHERE current_generation IS NOT NULL",
+          "name": "relationship_current_by_target",
+          "def": "CREATE INDEX relationship_current_by_target ON relationship (data_model_id, target_type, target_ref, relation_name) WHERE current_property_id IS NOT NULL",
           "table": "relationship",
           "columns": [
-            "model_id",
+            "data_model_id",
             "target_type",
             "target_ref",
             "relation_name"
@@ -716,104 +874,101 @@
         },
         {
           "name": "sqlite_autoindex_relationship_1",
-          "def": "PRIMARY KEY (relationship_id)",
+          "def": "PRIMARY KEY (id)",
           "table": "relationship",
           "columns": [
-            "relationship_id"
+            "id"
           ]
         },
         {
           "name": "sqlite_autoindex_relationship_2",
-          "def": "UNIQUE (model_id, target_type, target_ref, relation_name, subject_type, subject_ref, subject_relation)",
+          "def": "UNIQUE (data_model_id, target_type, target_ref, relation_name, subject_type, subject_ref, subject_relation_name)",
           "table": "relationship",
           "columns": [
-            "model_id",
+            "data_model_id",
             "target_type",
             "target_ref",
             "relation_name",
             "subject_type",
             "subject_ref",
-            "subject_relation"
+            "subject_relation_name"
           ]
         }
       ],
       "constraints": [
         {
-          "name": "-",
-          "type": "CHECK",
-          "def": "CHECK (current_generation = generation)",
-          "table": "relationship",
-          "columns": [
-            "generation",
-            "current_generation"
-          ]
-        },
-        {
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (relationship_id, current_generation) REFERENCES relationship_version (relationship_id, generation) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "def": "FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
           "table": "relationship",
-          "referenced_table": "relationship_version",
+          "referenced_table": "relationship_property",
           "columns": [
-            "relationship_id",
-            "current_generation"
+            "id",
+            "current_property_id",
+            "generation"
           ],
           "referenced_columns": [
             "relationship_id",
-            "generation"
+            "id",
+            "revision"
           ]
         },
         {
           "name": "- (Foreign key ID: 1)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (model_id) REFERENCES authorization_model (model_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "def": "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
           "table": "relationship",
-          "referenced_table": "authorization_model",
+          "referenced_table": "data_model",
           "columns": [
-            "model_id"
+            "data_model_id"
           ],
           "referenced_columns": [
-            "model_id"
+            "id"
           ]
         },
         {
           "name": "sqlite_autoindex_relationship_1",
           "type": "PRIMARY KEY",
-          "def": "PRIMARY KEY (relationship_id)",
+          "def": "PRIMARY KEY (id)",
           "table": "relationship",
           "columns": [
-            "relationship_id"
+            "id"
           ]
         },
         {
           "name": "sqlite_autoindex_relationship_2",
           "type": "UNIQUE",
-          "def": "UNIQUE (model_id, target_type, target_ref, relation_name, subject_type, subject_ref, subject_relation)",
+          "def": "UNIQUE (data_model_id, target_type, target_ref, relation_name, subject_type, subject_ref, subject_relation_name)",
           "table": "relationship",
           "columns": [
-            "model_id",
+            "data_model_id",
             "target_type",
             "target_ref",
             "relation_name",
             "subject_type",
             "subject_ref",
-            "subject_relation"
+            "subject_relation_name"
           ]
         }
       ],
-      "def": "CREATE TABLE relationship (relationship_id TEXT PRIMARY KEY NOT NULL, model_id TEXT NOT NULL REFERENCES authorization_model (model_id), target_type TEXT NOT NULL, target_ref TEXT NOT NULL, relation_name TEXT NOT NULL, subject_type TEXT NOT NULL, subject_ref TEXT NOT NULL, subject_relation TEXT NOT NULL DEFAULT '', generation INTEGER NOT NULL DEFAULT 0, current_generation INTEGER CHECK (current_generation = generation), UNIQUE (model_id, target_type, target_ref, relation_name, subject_type, subject_ref, subject_relation), FOREIGN KEY (relationship_id, current_generation) REFERENCES relationship_version (relationship_id, generation))"
+      "def": "CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, data_model_id TEXT NOT NULL REFERENCES data_model (id), target_type TEXT NOT NULL, target_ref TEXT NOT NULL, relation_name TEXT NOT NULL, subject_type TEXT NOT NULL, subject_ref TEXT NOT NULL, subject_relation_name TEXT NOT NULL DEFAULT '', UNIQUE (data_model_id, target_type, target_ref, relation_name, subject_type, subject_ref, subject_relation_name), FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision))"
     },
     {
-      "name": "relationship_version",
+      "name": "relationship_property",
       "type": "table",
       "columns": [
         {
-          "name": "generation",
-          "type": "INTEGER",
+          "name": "created_at",
+          "type": "TEXT",
           "nullable": false
         },
         {
-          "name": "kind",
+          "name": "created_by_transaction_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "id",
           "type": "TEXT",
           "nullable": false
         },
@@ -823,70 +978,197 @@
           "nullable": false
         },
         {
-          "name": "transaction_id",
-          "type": "TEXT",
+          "name": "revision",
+          "type": "INTEGER",
           "nullable": false
         }
       ],
       "indexes": [
         {
-          "name": "sqlite_autoindex_relationship_version_1",
-          "def": "PRIMARY KEY (relationship_id, generation)",
-          "table": "relationship_version",
+          "name": "sqlite_autoindex_relationship_property_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "relationship_property",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_property_2",
+          "def": "UNIQUE (relationship_id, id, revision)",
+          "table": "relationship_property",
           "columns": [
             "relationship_id",
-            "generation"
+            "id",
+            "revision"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_property_3",
+          "def": "UNIQUE (relationship_id, revision)",
+          "table": "relationship_property",
+          "columns": [
+            "relationship_id",
+            "revision"
           ]
         }
       ],
       "constraints": [
         {
-          "name": "-",
-          "type": "CHECK",
-          "def": "CHECK (kind IN ('attributes', 'tombstone'))",
-          "table": "relationship_version",
-          "columns": [
-            "kind"
-          ]
-        },
-        {
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (transaction_id) REFERENCES operation_transaction (transaction_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "relationship_version",
-          "referenced_table": "operation_transaction",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "relationship_property",
+          "referenced_table": "write_transaction",
           "columns": [
-            "transaction_id"
+            "created_by_transaction_id"
           ],
           "referenced_columns": [
-            "transaction_id"
+            "id"
           ]
         },
         {
           "name": "- (Foreign key ID: 1)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (relationship_id) REFERENCES relationship (relationship_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "relationship_version",
+          "def": "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "relationship_property",
           "referenced_table": "relationship",
           "columns": [
             "relationship_id"
           ],
           "referenced_columns": [
-            "relationship_id"
+            "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_relationship_version_1",
+          "name": "sqlite_autoindex_relationship_property_1",
           "type": "PRIMARY KEY",
-          "def": "PRIMARY KEY (relationship_id, generation)",
-          "table": "relationship_version",
+          "def": "PRIMARY KEY (id)",
+          "table": "relationship_property",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_property_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (relationship_id, id, revision)",
+          "table": "relationship_property",
           "columns": [
             "relationship_id",
-            "generation"
+            "id",
+            "revision"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_property_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (relationship_id, revision)",
+          "table": "relationship_property",
+          "columns": [
+            "relationship_id",
+            "revision"
           ]
         }
       ],
-      "def": "CREATE TABLE relationship_version (relationship_id TEXT NOT NULL REFERENCES relationship (relationship_id), generation INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('attributes', 'tombstone')), transaction_id TEXT NOT NULL REFERENCES operation_transaction (transaction_id), PRIMARY KEY (relationship_id, generation))"
+      "def": "CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL REFERENCES relationship (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (relationship_id, id, revision), UNIQUE (relationship_id, revision))"
+    },
+    {
+      "name": "relationship_tombstone",
+      "type": "table",
+      "columns": [
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "created_by_transaction_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "relationship_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "revision",
+          "type": "INTEGER",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_relationship_tombstone_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "relationship_tombstone",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_tombstone_2",
+          "def": "UNIQUE (relationship_id, revision)",
+          "table": "relationship_tombstone",
+          "columns": [
+            "relationship_id",
+            "revision"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "relationship_tombstone",
+          "referenced_table": "write_transaction",
+          "columns": [
+            "created_by_transaction_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "relationship_tombstone",
+          "referenced_table": "relationship",
+          "columns": [
+            "relationship_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_tombstone_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "relationship_tombstone",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_tombstone_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (relationship_id, revision)",
+          "table": "relationship_tombstone",
+          "columns": [
+            "relationship_id",
+            "revision"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE relationship_tombstone (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL REFERENCES relationship (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (relationship_id, revision))"
     },
     {
       "name": "schema_migration",
@@ -945,23 +1227,32 @@
       "type": "table",
       "columns": [
         {
-          "name": "singleton",
-          "type": "INTEGER",
-          "nullable": true
-        },
-        {
-          "name": "tenant_id",
+          "name": "id",
           "type": "TEXT",
           "nullable": false
+        },
+        {
+          "name": "singleton",
+          "type": "INTEGER",
+          "nullable": false,
+          "default": "1"
         }
       ],
       "indexes": [
         {
           "name": "sqlite_autoindex_tenant_1",
-          "def": "UNIQUE (tenant_id)",
+          "def": "PRIMARY KEY (id)",
           "table": "tenant",
           "columns": [
-            "tenant_id"
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tenant_2",
+          "def": "UNIQUE (singleton)",
+          "table": "tenant",
+          "columns": [
+            "singleton"
           ]
         }
       ],
@@ -976,217 +1267,401 @@
           ]
         },
         {
-          "name": "singleton",
+          "name": "sqlite_autoindex_tenant_1",
           "type": "PRIMARY KEY",
-          "def": "PRIMARY KEY (singleton)",
+          "def": "PRIMARY KEY (id)",
+          "table": "tenant",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_tenant_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (singleton)",
           "table": "tenant",
           "columns": [
             "singleton"
           ]
+        }
+      ],
+      "def": "CREATE TABLE tenant (id TEXT PRIMARY KEY NOT NULL, singleton INTEGER NOT NULL UNIQUE DEFAULT 1 CHECK (singleton = 1))"
+    },
+    {
+      "name": "write_transaction",
+      "type": "table",
+      "columns": [
+        {
+          "name": "actor_ref",
+          "type": "TEXT",
+          "nullable": false
         },
         {
-          "name": "sqlite_autoindex_tenant_1",
-          "type": "UNIQUE",
-          "def": "UNIQUE (tenant_id)",
-          "table": "tenant",
+          "name": "changed",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "client_ref",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "''"
+        },
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "generation",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "idempotency_key",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "intent_json",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "request_id",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_write_transaction_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "write_transaction",
           "columns": [
-            "tenant_id"
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_write_transaction_2",
+          "def": "UNIQUE (actor_ref, client_ref, idempotency_key)",
+          "table": "write_transaction",
+          "columns": [
+            "actor_ref",
+            "client_ref",
+            "idempotency_key"
           ]
         }
       ],
-      "def": "CREATE TABLE tenant (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), tenant_id TEXT NOT NULL UNIQUE)"
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (changed IN (0, 1))",
+          "table": "write_transaction",
+          "columns": [
+            "changed"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((idempotency_key IS NULL) = (intent_json IS NULL))",
+          "table": "write_transaction",
+          "columns": [
+            "id",
+            "idempotency_key",
+            "intent_json"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_write_transaction_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "write_transaction",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_write_transaction_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (actor_ref, client_ref, idempotency_key)",
+          "table": "write_transaction",
+          "columns": [
+            "actor_ref",
+            "client_ref",
+            "idempotency_key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE write_transaction (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, actor_ref TEXT NOT NULL, client_ref TEXT NOT NULL DEFAULT '', request_id TEXT, idempotency_key TEXT, intent_json TEXT, changed INTEGER NOT NULL CHECK (changed IN (0, 1)), generation INTEGER, CHECK ((idempotency_key IS NULL) = (intent_json IS NULL)), UNIQUE (actor_ref, client_ref, idempotency_key))"
     }
   ],
   "relations": [
     {
-      "table": "authorization_model",
+      "table": "data_model",
       "columns": [
-        "model_id",
-        "active_revision"
+        "id",
+        "current_property_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "model_revision",
+      "parent_table": "data_model_property",
       "parent_columns": [
-        "model_id",
-        "revision"
+        "data_model_id",
+        "id"
       ],
       "parent_cardinality": "zero_or_one",
-      "def": "FOREIGN KEY (model_id, active_revision) REFERENCES model_revision (model_id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (id, current_property_id) REFERENCES data_model_property (data_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "idempotency_receipt",
+      "table": "data_model_activation",
       "columns": [
-        "transaction_id"
+        "data_model_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "operation_transaction",
+      "parent_table": "data_model",
       "parent_columns": [
-        "transaction_id"
+        "id"
       ],
-      "parent_cardinality": "zero_or_one",
-      "def": "FOREIGN KEY (transaction_id) REFERENCES operation_transaction (transaction_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "metadata_entry",
+      "table": "data_model_activation",
       "columns": [
-        "entry_id",
-        "current_generation"
+        "data_model_id",
+        "data_model_property_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "metadata_version",
+      "parent_table": "data_model_property",
       "parent_columns": [
-        "entry_id",
+        "data_model_id",
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (data_model_id, data_model_property_id) REFERENCES data_model_property (data_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "data_model_activation",
+      "columns": [
+        "created_by_transaction_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "write_transaction",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "data_model_property",
+      "columns": [
+        "data_model_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "data_model",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "data_model_property",
+      "columns": [
+        "created_by_transaction_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "write_transaction",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "data_model_tombstone",
+      "columns": [
+        "data_model_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "data_model",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "data_model_tombstone",
+      "columns": [
+        "created_by_transaction_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "write_transaction",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "metadata",
+      "columns": [
+        "id",
+        "current_property_id",
         "generation"
       ],
+      "cardinality": "zero_or_more",
+      "parent_table": "metadata_property",
+      "parent_columns": [
+        "metadata_id",
+        "id",
+        "revision"
+      ],
       "parent_cardinality": "zero_or_one",
-      "def": "FOREIGN KEY (entry_id, current_generation) REFERENCES metadata_version (entry_id, generation) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (id, current_property_id, generation) REFERENCES metadata_property (metadata_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "metadata_version",
+      "table": "metadata_property",
       "columns": [
-        "entry_id"
+        "metadata_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "metadata_entry",
+      "parent_table": "metadata",
       "parent_columns": [
-        "entry_id"
+        "id"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (entry_id) REFERENCES metadata_entry (entry_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (metadata_id) REFERENCES metadata (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "metadata_version",
+      "table": "metadata_property",
       "columns": [
-        "transaction_id"
+        "created_by_transaction_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "operation_transaction",
+      "parent_table": "write_transaction",
       "parent_columns": [
-        "transaction_id"
+        "id"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (transaction_id) REFERENCES operation_transaction (transaction_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "model_activation",
+      "table": "metadata_tombstone",
       "columns": [
-        "model_id"
+        "metadata_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "authorization_model",
+      "parent_table": "metadata",
       "parent_columns": [
-        "model_id"
+        "id"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (model_id) REFERENCES authorization_model (model_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (metadata_id) REFERENCES metadata (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "model_activation",
+      "table": "metadata_tombstone",
       "columns": [
-        "model_id",
-        "revision"
+        "created_by_transaction_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "model_revision",
+      "parent_table": "write_transaction",
       "parent_columns": [
-        "model_id",
-        "revision"
+        "id"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (model_id, revision) REFERENCES model_revision (model_id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-    },
-    {
-      "table": "model_activation",
-      "columns": [
-        "transaction_id"
-      ],
-      "cardinality": "zero_or_more",
-      "parent_table": "operation_transaction",
-      "parent_columns": [
-        "transaction_id"
-      ],
-      "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (transaction_id) REFERENCES operation_transaction (transaction_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-    },
-    {
-      "table": "model_revision",
-      "columns": [
-        "model_id"
-      ],
-      "cardinality": "zero_or_more",
-      "parent_table": "authorization_model",
-      "parent_columns": [
-        "model_id"
-      ],
-      "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (model_id) REFERENCES authorization_model (model_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-    },
-    {
-      "table": "model_revision",
-      "columns": [
-        "transaction_id"
-      ],
-      "cardinality": "zero_or_more",
-      "parent_table": "operation_transaction",
-      "parent_columns": [
-        "transaction_id"
-      ],
-      "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (transaction_id) REFERENCES operation_transaction (transaction_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
       "table": "relationship",
       "columns": [
-        "model_id"
+        "data_model_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "authorization_model",
+      "parent_table": "data_model",
       "parent_columns": [
-        "model_id"
+        "id"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (model_id) REFERENCES authorization_model (model_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
       "table": "relationship",
       "columns": [
-        "relationship_id",
-        "current_generation"
-      ],
-      "cardinality": "zero_or_more",
-      "parent_table": "relationship_version",
-      "parent_columns": [
-        "relationship_id",
+        "id",
+        "current_property_id",
         "generation"
       ],
-      "parent_cardinality": "zero_or_one",
-      "def": "FOREIGN KEY (relationship_id, current_generation) REFERENCES relationship_version (relationship_id, generation) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-    },
-    {
-      "table": "relationship_version",
-      "columns": [
-        "transaction_id"
-      ],
       "cardinality": "zero_or_more",
-      "parent_table": "operation_transaction",
+      "parent_table": "relationship_property",
       "parent_columns": [
-        "transaction_id"
+        "relationship_id",
+        "id",
+        "revision"
       ],
-      "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (transaction_id) REFERENCES operation_transaction (transaction_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "relationship_version",
+      "table": "relationship_property",
       "columns": [
         "relationship_id"
       ],
       "cardinality": "zero_or_more",
       "parent_table": "relationship",
       "parent_columns": [
-        "relationship_id"
+        "id"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (relationship_id) REFERENCES relationship (relationship_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "relationship_property",
+      "columns": [
+        "created_by_transaction_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "write_transaction",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "relationship_tombstone",
+      "columns": [
+        "relationship_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "relationship",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "relationship_tombstone",
+      "columns": [
+        "created_by_transaction_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "write_transaction",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     }
   ],
   "driver": {

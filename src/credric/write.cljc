@@ -26,38 +26,47 @@
       (domain/anomaly :incorrect :invalid-write
         "A relationship, operation, caller and idempotency key are required."))))
 
-(defn- remember [state key intent result]
-  [(assoc-in state [:receipts key] {:intent intent :result result}) result])
+(defn- write-result [{:keys [id changed? generation]}]
+  (cond-> {:changed? changed? :generation generation}
+    changed? (assoc :transaction-id id)))
+
+(defn- accept [state key transaction]
+  [(-> state
+       (assoc-in [:write-transaction-ids key] (:id transaction))
+       (assoc-in [:write-transactions (:id transaction)] transaction))
+   (write-result transaction)])
 
 (defn- append-version
-  [state relationship {:keys [kind generation]} transaction]
-  (let [transaction-id (:id transaction)
-        version {:relationship relationship :generation generation
-                 :kind kind :transaction-id transaction-id}]
+  [state relationship {:keys [id kind generation]} transaction]
+  (let [version {:id id :relationship relationship :generation generation
+                 :kind kind :transaction-id (:id transaction)}]
     (-> state
         (assoc-in [:relationships relationship]
                   {:generation generation
-                   :current-state-id (when (= :attributes kind) transaction-id)})
-        (update-in [:history relationship] (fnil conj []) version)
-        (assoc-in [:transactions transaction-id] transaction))))
+                   :current-property-id (when (= :attributes kind) id)})
+        (update-in [:history relationship] (fnil conj []) version))))
 
 (defn apply-write
-  "Return [next-state result]. A storage adapter commits both state and receipt."
-  [state command {:keys [transaction-id recorded-at]} admits-relationship?]
+  "Return [next-state result]. A storage adapter commits both state and the accepted transaction."
+  [state command {:keys [transaction-id record-id recorded-at]} admits-relationship?]
   (let [{:keys [actor client idempotency-key operation relationship
                 expected-generation]} command
-        receipt-key [actor client idempotency-key]
+        request-key [actor client idempotency-key]
         intent (select-keys command [:operation :relationship :expected-generation])
-        receipt (get-in state [:receipts receipt-key])
+        prior-id (get-in state [:write-transaction-ids request-key])
+        prior (get-in state [:write-transactions prior-id])
+        transaction {:id transaction-id :recorded-at recorded-at
+                     :actor actor :client client :idempotency-key idempotency-key
+                     :intent intent}
         head (get-in state [:relationships relationship])
         generation (get head :generation 0)
-        present? (some? (:current-state-id head))
+        present? (some? (:current-property-id head))
         desired-present? (= :put operation)]
     (cond
-      receipt
+      prior
       [state
-       (if (= intent (:intent receipt))
-         (assoc (:result receipt) :replayed? true)
+       (if (= intent (:intent prior))
+         (assoc (write-result prior) :replayed? true)
          (domain/anomaly :conflict :idempotency-key-reused
                          "The key is already bound to a different write."))]
 
@@ -71,7 +80,7 @@
                              "The relationship has changed.")]
 
       (= desired-present? present?)
-      (remember state receipt-key intent {:changed? false :generation generation})
+      (accept state request-key (assoc transaction :changed? false :generation generation))
 
       (= generation max-generation)
       [state (domain/anomaly :unsupported :generation-exhausted
@@ -79,11 +88,8 @@
 
       :else
       (let [next-generation (inc generation)
-            change {:kind (if desired-present? :attributes :tombstone)
+            change {:id record-id :kind (if desired-present? :attributes :tombstone)
                     :generation next-generation}
-            transaction {:id transaction-id :recorded-at recorded-at
-                         :actor actor :client client}
             next-state (append-version state relationship change transaction)]
-        (remember next-state receipt-key intent
-                  {:changed? true :generation next-generation
-                   :transaction-id transaction-id})))))
+        (accept next-state request-key
+                (assoc transaction :changed? true :generation next-generation))))))

@@ -47,17 +47,17 @@ The prototype is for trusted in-process use. The host authenticates the actor an
 - [Souther identity primitives](model/primitives/identity.sou) distinguish a Credric-issued ULID, a deployment's tenant ID, a namespaced model name, and an external identity scoped to its authority. [The authorization model](model/domain/authorization.sou) composes these into principals, resource references, roles, permissions, and grants. A role describes its resource type and permitted subject forms. A grant identifies its tenant, role, resource, and direct subject or subject set.
 - Identifier input rejects whitespace, Unicode controls and format characters, default-ignorable code points, and malformed surrogate values. Visible Unicode is allowed. External IDs retain their original code-point sequence for equality. The same input rule applies to caller-supplied idempotency keys.
 - The prototype calls Souther's `admitSubject` for generic relationship writes. The composed `grantRole` behavior specifies role grants and is exercised by the [Souther examples](model/domain/authorization.examples.sou). Pure Clojure evaluates permissions over the relationship graph.
-- The write path handles the request and storage contract. It checks idempotency receipts and expected generations and decides when to append an immutable version or tombstone. A successful change advances the current-state pointer and its generation. The transaction records the actor and optional API client. A matching replay returns the recorded outcome, even after later changes. An already-satisfied write creates no version. The in-memory adapter commits the state and receipt together with CAS.
+- The write path checks the idempotency key on the accepted transaction and checks the expected generation. It commits the transaction with any new property or tombstone and pointer update. A successful no-op creates a transaction without creating a property. A matching replay returns the result derived from the original transaction.
 - Credric-issued identifiers use canonical uppercase monotonic ULIDs. The prototype issues transaction IDs. The same convention applies to persistent relationship and metadata row IDs when the storage adapter issues them. External resource and principal IDs and caller-supplied idempotency keys keep their original formats. ULIDs sort by allocation within a running process. Commit order and compare-and-set use the stored transaction or generation state.
 - API failures use Cognitect Anomalies categories and qualified error codes. A successful permission check can return `{:allowed false}`.
 
 ## Reads and writes
 
-`check` evaluates the model and active relationships from a snapshot. Writes manage receipts, version history, and current state in a single transaction. The prototype derives both views from the same store. A separate read projection can be added when query patterns justify it. Authorization checks that require a recent revocation need a snapshot that includes that change.
+`check` evaluates the model and active relationships from a snapshot. Writes manage accepted commands, immutable history, and current state in a single transaction. The prototype derives both views from the same store. A separate read projection can be added when query patterns justify it. Authorization checks that require a recent revocation need a snapshot that includes that change.
 
 ## Persistence and deployment
 
-The [initial SQL migration](resources/migrations/001-initial.up.sql) installs the physical schema for one tenant DB. It includes current state, versions, transactions, receipts, and metadata scoped to `system`, `user`, or `app`. Metadata attaches to a stable target key, so an external reference can carry labels before it appears in a relationship.
+The [database naming rules](docs/database-design.md) define atom, property, tombstone, and transaction records. The [SQL migrations](resources/migrations.edn) install the physical schema for one tenant DB, including metadata scoped to `system`, `user`, or `app`. Metadata attaches to a stable target key, so an external reference can carry labels before it appears in a relationship.
 
 ### Database migrations
 
@@ -74,7 +74,7 @@ The manifest and ledger follow [Duct's migration component](https://duct-framewo
 | Combined deployment | Keeps copies of one logical tenant DB in sync through Turso Cloud or `linear`. The initial design uses one commit authority per tenant and allows local checks against a synchronized snapshot. A caller requiring a just-committed revocation needs a sufficiently recent snapshot or a check at the commit authority. |
 | Future Node.js library | Shares portable logic through ClojureScript, uses the Node Turso SDK for persistence, and verifies behavior against the same fixtures as the JVM implementation. |
 
-The persistent authorization adapter, dedicated grant API, persistent metadata and model activation APIs, REST server, and sync are implementation work beyond this prototype. The persistent adapter needs an integration test for atomic receipt, history, and generation updates. The graph evaluator currently reads the in-memory snapshot. The planned persistent path uses recursive CTEs for traversals where the model permits them.
+The persistent authorization adapter, dedicated grant API, persistent metadata and model activation APIs, REST server, and sync are implementation work beyond this prototype. The persistent adapter needs an integration test for atomic transaction, history, and generation updates. The graph evaluator currently reads the in-memory snapshot. The planned persistent path uses recursive CTEs for traversals where the model permits them.
 
 ## Contributor checks
 

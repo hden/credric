@@ -6,7 +6,7 @@
    [credric.write :as write]))
 
 (defn- active-tuples [state]
-  (keep (fn [[tuple head]] (when (:current-state-id head) tuple))
+  (keep (fn [[tuple head]] (when (:current-property-id head) tuple))
         (:relationships state)))
 
 (defn check
@@ -26,7 +26,7 @@
   (let [command (write/parse-write souther/valid-identifier? context input)]
     (if (:cognitect.anomalies/category command)
       command
-      (let [transaction {:transaction-id (new-id) :recorded-at (now)}]
+      (let [transaction {:transaction-id (new-id) :record-id (new-id) :recorded-at (now)}]
         (transact! #(write/apply-write % command transaction souther/admits-relationship?))))))
 
 (defn history
@@ -34,6 +34,8 @@
   [{:keys [read-state]} input]
   (if-let [tuple (domain/parse-relationship souther/valid-identifier? input)]
     (let [state (read-state)]
-      (mapv #(assoc % :transaction (get-in state [:transactions (:transaction-id %)]))
+      (mapv (fn [version]
+              (let [transaction (get-in state [:write-transactions (:transaction-id version)])]
+                (assoc version :transaction (select-keys transaction [:id :recorded-at :actor :client]))))
             (get-in state [:history tuple])))
     (domain/anomaly :incorrect :invalid-relationship "Invalid relationship reference.")))

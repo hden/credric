@@ -4,106 +4,127 @@
 
 | Name | Columns | Comment | Type |
 | ---- | ------- | ------- | ---- |
-| [authorization_model](authorization_model.md) | 3 |  | table |
-| [idempotency_receipt](idempotency_receipt.md) | 7 |  | table |
-| [metadata_entry](metadata_entry.md) | 9 |  | table |
-| [metadata_version](metadata_version.md) | 5 |  | table |
-| [model_activation](model_activation.md) | 4 |  | table |
-| [model_revision](model_revision.md) | 4 |  | table |
-| [operation_transaction](operation_transaction.md) | 5 |  | table |
-| [relationship](relationship.md) | 10 |  | table |
-| [relationship_version](relationship_version.md) | 4 |  | table |
+| [data_model](data_model.md) | 4 |  | table |
+| [data_model_activation](data_model_activation.md) | 6 |  | table |
+| [data_model_property](data_model_property.md) | 6 |  | table |
+| [data_model_tombstone](data_model_tombstone.md) | 5 |  | table |
+| [metadata](metadata.md) | 10 |  | table |
+| [metadata_property](metadata_property.md) | 6 |  | table |
+| [metadata_tombstone](metadata_tombstone.md) | 5 |  | table |
+| [relationship](relationship.md) | 11 |  | table |
+| [relationship_property](relationship_property.md) | 5 |  | table |
+| [relationship_tombstone](relationship_tombstone.md) | 5 |  | table |
 | [schema_migration](schema_migration.md) | 3 |  | table |
 | [tenant](tenant.md) | 2 |  | table |
+| [write_transaction](write_transaction.md) | 9 |  | table |
 
 ## Relations
 
 ```mermaid
 erDiagram
 
-"authorization_model" }o--o| "model_revision" : "FOREIGN KEY (model_id, active_revision) REFERENCES model_revision (model_id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"idempotency_receipt" }o--o| "operation_transaction" : "FOREIGN KEY (transaction_id) REFERENCES operation_transaction (transaction_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"metadata_entry" }o--o| "metadata_version" : "FOREIGN KEY (entry_id, current_generation) REFERENCES metadata_version (entry_id, generation) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"metadata_version" }o--|| "metadata_entry" : "FOREIGN KEY (entry_id) REFERENCES metadata_entry (entry_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"metadata_version" }o--|| "operation_transaction" : "FOREIGN KEY (transaction_id) REFERENCES operation_transaction (transaction_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"model_activation" }o--|| "authorization_model" : "FOREIGN KEY (model_id) REFERENCES authorization_model (model_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"model_activation" }o--|| "model_revision" : "FOREIGN KEY (model_id, revision) REFERENCES model_revision (model_id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"model_activation" }o--|| "operation_transaction" : "FOREIGN KEY (transaction_id) REFERENCES operation_transaction (transaction_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"model_revision" }o--|| "authorization_model" : "FOREIGN KEY (model_id) REFERENCES authorization_model (model_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"model_revision" }o--|| "operation_transaction" : "FOREIGN KEY (transaction_id) REFERENCES operation_transaction (transaction_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"relationship" }o--|| "authorization_model" : "FOREIGN KEY (model_id) REFERENCES authorization_model (model_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"relationship" }o--o| "relationship_version" : "FOREIGN KEY (relationship_id, current_generation) REFERENCES relationship_version (relationship_id, generation) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"relationship_version" }o--|| "operation_transaction" : "FOREIGN KEY (transaction_id) REFERENCES operation_transaction (transaction_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"relationship_version" }o--|| "relationship" : "FOREIGN KEY (relationship_id) REFERENCES relationship (relationship_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"data_model" }o--o| "data_model_property" : "FOREIGN KEY (id, current_property_id) REFERENCES data_model_property (data_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"data_model_activation" }o--|| "data_model" : "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"data_model_activation" }o--|| "data_model_property" : "FOREIGN KEY (data_model_id, data_model_property_id) REFERENCES data_model_property (data_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"data_model_activation" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"data_model_property" }o--|| "data_model" : "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"data_model_property" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"data_model_tombstone" }o--|| "data_model" : "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"data_model_tombstone" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"metadata" }o--o| "metadata_property" : "FOREIGN KEY (id, current_property_id, generation) REFERENCES metadata_property (metadata_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"metadata_property" }o--|| "metadata" : "FOREIGN KEY (metadata_id) REFERENCES metadata (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"metadata_property" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"metadata_tombstone" }o--|| "metadata" : "FOREIGN KEY (metadata_id) REFERENCES metadata (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"metadata_tombstone" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship" }o--|| "data_model" : "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship" }o--o| "relationship_property" : "FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship_property" }o--|| "relationship" : "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship_property" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship_tombstone" }o--|| "relationship" : "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship_tombstone" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
-"authorization_model" {
-  INTEGER active_revision FK
+"data_model" {
+  TEXT created_at
+  TEXT current_property_id FK
   INTEGER generation
-  TEXT model_id PK
+  TEXT id PK
 }
-"idempotency_receipt" {
-  TEXT actor_ref PK
-  TEXT client_ref PK
-  TEXT expires_at
-  TEXT idempotency_key PK
-  TEXT intent_json
-  TEXT outcome_json
-  TEXT transaction_id FK
-}
-"metadata_entry" {
-  INTEGER current_generation FK
-  TEXT entry_id PK
-  TEXT entry_kind
+"data_model_activation" {
+  TEXT created_at
+  TEXT created_by_transaction_id FK
+  TEXT data_model_id FK
+  TEXT data_model_property_id FK
   INTEGER generation
-  TEXT key_name
-  TEXT owner_key
-  TEXT scope
-  TEXT target_key
-  TEXT target_kind
+  TEXT id PK
 }
-"metadata_version" {
-  TEXT entry_id PK
-  INTEGER generation PK
+"data_model_property" {
+  TEXT created_at
+  TEXT created_by_transaction_id FK
+  TEXT data_model_id FK
+  TEXT definition_json
+  TEXT id PK
+  INTEGER revision
+}
+"data_model_tombstone" {
+  TEXT created_at
+  TEXT created_by_transaction_id FK
+  TEXT data_model_id FK
+  TEXT id PK
+  INTEGER revision
+}
+"metadata" {
+  TEXT created_at
+  TEXT current_property_id FK
+  INTEGER generation FK
+  TEXT id PK
   TEXT kind
-  TEXT transaction_id FK
+  TEXT name
+  TEXT owner_ref
+  TEXT scope
+  TEXT target_kind
+  TEXT target_ref
+}
+"metadata_property" {
+  TEXT created_at
+  TEXT created_by_transaction_id FK
+  TEXT id PK
+  TEXT metadata_id FK
+  INTEGER revision
   TEXT value_json
 }
-"model_activation" {
-  INTEGER generation PK
-  TEXT model_id PK
-  INTEGER revision FK
-  TEXT transaction_id FK
-}
-"model_revision" {
-  TEXT definition_json
-  TEXT model_id PK
-  INTEGER revision PK
-  TEXT transaction_id FK
-}
-"operation_transaction" {
-  TEXT actor_ref
-  TEXT client_ref
-  TEXT recorded_at
-  TEXT request_id
-  TEXT transaction_id PK
+"metadata_tombstone" {
+  TEXT created_at
+  TEXT created_by_transaction_id FK
+  TEXT id PK
+  TEXT metadata_id FK
+  INTEGER revision
 }
 "relationship" {
-  INTEGER current_generation FK
-  INTEGER generation
-  TEXT model_id FK
+  TEXT created_at
+  TEXT current_property_id FK
+  TEXT data_model_id FK
+  INTEGER generation FK
+  TEXT id PK
   TEXT relation_name
-  TEXT relationship_id PK
   TEXT subject_ref
-  TEXT subject_relation
+  TEXT subject_relation_name
   TEXT subject_type
   TEXT target_ref
   TEXT target_type
 }
-"relationship_version" {
-  INTEGER generation PK
-  TEXT kind
-  TEXT relationship_id PK
-  TEXT transaction_id FK
+"relationship_property" {
+  TEXT created_at
+  TEXT created_by_transaction_id FK
+  TEXT id PK
+  TEXT relationship_id FK
+  INTEGER revision
+}
+"relationship_tombstone" {
+  TEXT created_at
+  TEXT created_by_transaction_id FK
+  TEXT id PK
+  TEXT relationship_id FK
+  INTEGER revision
 }
 "schema_migration" {
   TEXT checksum
@@ -111,8 +132,19 @@ erDiagram
   INTEGER position
 }
 "tenant" {
+  TEXT id PK
   INTEGER singleton
-  TEXT tenant_id
+}
+"write_transaction" {
+  TEXT actor_ref
+  INTEGER changed
+  TEXT client_ref
+  TEXT created_at
+  INTEGER generation
+  TEXT id PK
+  TEXT idempotency_key
+  TEXT intent_json
+  TEXT request_id
 }
 ```
 

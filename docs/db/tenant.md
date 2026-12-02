@@ -6,7 +6,7 @@
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE tenant (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), tenant_id TEXT NOT NULL UNIQUE)
+CREATE TABLE tenant (id TEXT PRIMARY KEY NOT NULL, singleton INTEGER NOT NULL UNIQUE DEFAULT 1 CHECK (singleton = 1))
 ```
 
 </details>
@@ -15,22 +15,23 @@ CREATE TABLE tenant (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), tenant
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| singleton | INTEGER |  | true |  |  |  |
-| tenant_id | TEXT |  | false |  |  |  |
+| id | TEXT |  | false |  |  |  |
+| singleton | INTEGER | 1 | false |  |  |  |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
 | - | CHECK | CHECK (singleton = 1) |
-| singleton | PRIMARY KEY | PRIMARY KEY (singleton) |
-| sqlite_autoindex_tenant_1 | UNIQUE | UNIQUE (tenant_id) |
+| sqlite_autoindex_tenant_1 | PRIMARY KEY | PRIMARY KEY (id) |
+| sqlite_autoindex_tenant_2 | UNIQUE | UNIQUE (singleton) |
 
 ## Indexes
 
 | Name | Definition |
 | ---- | ---------- |
-| sqlite_autoindex_tenant_1 | UNIQUE (tenant_id) |
+| sqlite_autoindex_tenant_1 | PRIMARY KEY (id) |
+| sqlite_autoindex_tenant_2 | UNIQUE (singleton) |
 
 ## Relations
 
@@ -39,8 +40,8 @@ erDiagram
 
 
 "tenant" {
+  TEXT id PK
   INTEGER singleton
-  TEXT tenant_id
 }
 ```
 

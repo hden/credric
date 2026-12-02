@@ -57,6 +57,8 @@
                              (assoc put :idempotency-key "already-present-stale" :expected-generation 0)))))
     (is (:changed? (credric/write! tenant actor (command :delete grant "revoke"))))
     (is (= (assoc first-result :replayed? true) (credric/write! tenant actor put)))
+    (is (= {:changed? false :generation 1 :replayed? true}
+           (credric/write! tenant actor (command :put grant "already-present"))))
     (is (= :credric.error/idempotency-key-reused
            (:credric.error/code (credric/write! tenant actor (assoc put :operation :delete)))))
     (is (= :credric.error/generation-mismatch
@@ -65,6 +67,8 @@
                              (assoc put :idempotency-key "stale" :expected-generation 0)))))
     (let [history (credric/history tenant grant)]
       (is (= [:attributes :tombstone] (mapv :kind history)))
+      (is (every? #(re-matches #"[0-7][0-9A-HJKMNP-TV-Z]{25}" (:id %)) history))
+      (is (every? #(not= (:id %) (:transaction-id %)) history))
       (is (= [aya aya] (mapv #(get-in % [:transaction :actor]) history))))))
 
 (deftest cycle-and-input-errors

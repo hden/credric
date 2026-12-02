@@ -6,7 +6,7 @@
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE relationship (relationship_id TEXT PRIMARY KEY NOT NULL, model_id TEXT NOT NULL REFERENCES authorization_model (model_id), target_type TEXT NOT NULL, target_ref TEXT NOT NULL, relation_name TEXT NOT NULL, subject_type TEXT NOT NULL, subject_ref TEXT NOT NULL, subject_relation TEXT NOT NULL DEFAULT '', generation INTEGER NOT NULL DEFAULT 0, current_generation INTEGER CHECK (current_generation = generation), UNIQUE (model_id, target_type, target_ref, relation_name, subject_type, subject_ref, subject_relation), FOREIGN KEY (relationship_id, current_generation) REFERENCES relationship_version (relationship_id, generation))
+CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, data_model_id TEXT NOT NULL REFERENCES data_model (id), target_type TEXT NOT NULL, target_ref TEXT NOT NULL, relation_name TEXT NOT NULL, subject_type TEXT NOT NULL, subject_ref TEXT NOT NULL, subject_relation_name TEXT NOT NULL DEFAULT '', UNIQUE (data_model_id, target_type, target_ref, relation_name, subject_type, subject_ref, subject_relation_name), FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision))
 ```
 
 </details>
@@ -15,13 +15,14 @@ CREATE TABLE relationship (relationship_id TEXT PRIMARY KEY NOT NULL, model_id T
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| current_generation | INTEGER |  | true |  | [relationship_version](relationship_version.md) |  |
-| generation | INTEGER | 0 | false |  |  |  |
-| model_id | TEXT |  | false |  | [authorization_model](authorization_model.md) |  |
+| created_at | TEXT |  | true |  |  |  |
+| current_property_id | TEXT |  | true |  | [relationship_property](relationship_property.md) |  |
+| data_model_id | TEXT |  | false |  | [data_model](data_model.md) |  |
+| generation | INTEGER | 0 | false |  | [relationship_property](relationship_property.md) |  |
+| id | TEXT |  | false | [relationship_property](relationship_property.md) [relationship_tombstone](relationship_tombstone.md) | [relationship_property](relationship_property.md) |  |
 | relation_name | TEXT |  | false |  |  |  |
-| relationship_id | TEXT |  | false | [relationship_version](relationship_version.md) | [relationship_version](relationship_version.md) |  |
 | subject_ref | TEXT |  | false |  |  |  |
-| subject_relation | TEXT | '' | false |  |  |  |
+| subject_relation_name | TEXT | '' | false |  |  |  |
 | subject_type | TEXT |  | false |  |  |  |
 | target_ref | TEXT |  | false |  |  |  |
 | target_type | TEXT |  | false |  |  |  |
@@ -30,52 +31,62 @@ CREATE TABLE relationship (relationship_id TEXT PRIMARY KEY NOT NULL, model_id T
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
-| - | CHECK | CHECK (current_generation = generation) |
-| - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (relationship_id, current_generation) REFERENCES relationship_version (relationship_id, generation) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
-| - (Foreign key ID: 1) | FOREIGN KEY | FOREIGN KEY (model_id) REFERENCES authorization_model (model_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
-| sqlite_autoindex_relationship_1 | PRIMARY KEY | PRIMARY KEY (relationship_id) |
-| sqlite_autoindex_relationship_2 | UNIQUE | UNIQUE (model_id, target_type, target_ref, relation_name, subject_type, subject_ref, subject_relation) |
+| - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
+| - (Foreign key ID: 1) | FOREIGN KEY | FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
+| sqlite_autoindex_relationship_1 | PRIMARY KEY | PRIMARY KEY (id) |
+| sqlite_autoindex_relationship_2 | UNIQUE | UNIQUE (data_model_id, target_type, target_ref, relation_name, subject_type, subject_ref, subject_relation_name) |
 
 ## Indexes
 
 | Name | Definition |
 | ---- | ---------- |
-| relationship_active_by_subject | CREATE INDEX relationship_active_by_subject ON relationship (model_id, subject_type, subject_ref, subject_relation) WHERE current_generation IS NOT NULL |
-| relationship_active_by_target | CREATE INDEX relationship_active_by_target ON relationship (model_id, target_type, target_ref, relation_name) WHERE current_generation IS NOT NULL |
-| sqlite_autoindex_relationship_1 | PRIMARY KEY (relationship_id) |
-| sqlite_autoindex_relationship_2 | UNIQUE (model_id, target_type, target_ref, relation_name, subject_type, subject_ref, subject_relation) |
+| relationship_current_by_subject | CREATE INDEX relationship_current_by_subject ON relationship (data_model_id, subject_type, subject_ref, subject_relation_name) WHERE current_property_id IS NOT NULL |
+| relationship_current_by_target | CREATE INDEX relationship_current_by_target ON relationship (data_model_id, target_type, target_ref, relation_name) WHERE current_property_id IS NOT NULL |
+| sqlite_autoindex_relationship_1 | PRIMARY KEY (id) |
+| sqlite_autoindex_relationship_2 | UNIQUE (data_model_id, target_type, target_ref, relation_name, subject_type, subject_ref, subject_relation_name) |
 
 ## Relations
 
 ```mermaid
 erDiagram
 
-"relationship" }o--o| "relationship_version" : "FOREIGN KEY (relationship_id, current_generation) REFERENCES relationship_version (relationship_id, generation) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"relationship" }o--|| "authorization_model" : "FOREIGN KEY (model_id) REFERENCES authorization_model (model_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"relationship_version" }o--|| "relationship" : "FOREIGN KEY (relationship_id) REFERENCES relationship (relationship_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship" }o--o| "relationship_property" : "FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship" }o--|| "data_model" : "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship_property" }o--|| "relationship" : "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship_tombstone" }o--|| "relationship" : "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
 "relationship" {
-  INTEGER current_generation FK
-  INTEGER generation
-  TEXT model_id FK
+  TEXT created_at
+  TEXT current_property_id FK
+  TEXT data_model_id FK
+  INTEGER generation FK
+  TEXT id PK
   TEXT relation_name
-  TEXT relationship_id PK
   TEXT subject_ref
-  TEXT subject_relation
+  TEXT subject_relation_name
   TEXT subject_type
   TEXT target_ref
   TEXT target_type
 }
-"relationship_version" {
-  INTEGER generation PK
-  TEXT kind
-  TEXT relationship_id PK
-  TEXT transaction_id FK
+"relationship_property" {
+  TEXT created_at
+  TEXT created_by_transaction_id FK
+  TEXT id PK
+  TEXT relationship_id FK
+  INTEGER revision
 }
-"authorization_model" {
-  INTEGER active_revision FK
+"data_model" {
+  TEXT created_at
+  TEXT current_property_id FK
   INTEGER generation
-  TEXT model_id PK
+  TEXT id PK
+}
+"relationship_tombstone" {
+  TEXT created_at
+  TEXT created_by_transaction_id FK
+  TEXT id PK
+  TEXT relationship_id FK
+  INTEGER revision
 }
 ```
 
