@@ -4,10 +4,10 @@
 
 | Name | Columns | Comment | Type |
 | ---- | ------- | ------- | ---- |
-| [data_model](data_model.md) | 4 | Policy atom. The embedded library bootstraps one active policy per tenant. | table |
-| [data_model_activation](data_model_activation.md) | 6 | Records the policy revision activated at bootstrap. | table |
-| [data_model_property](data_model_property.md) | 6 | Immutable policy definition read by the authorization evaluator. | table |
-| [data_model_tombstone](data_model_tombstone.md) | 5 | Reserved for policy deletion. | table |
+| [authorization_model](authorization_model.md) | 4 | Policy atom. The embedded library bootstraps one active policy per tenant. | table |
+| [authorization_model_activation](authorization_model_activation.md) | 6 | Records the policy revision activated at bootstrap. | table |
+| [authorization_model_property](authorization_model_property.md) | 6 | Immutable policy definition read by the authorization evaluator. | table |
+| [authorization_model_tombstone](authorization_model_tombstone.md) | 5 | Reserved for policy deletion. | table |
 | [metadata](metadata.md) | 10 | Reserved for the metadata API. Metadata properties attach to target references. | table |
 | [metadata_property](metadata_property.md) | 6 |  | table |
 | [metadata_tombstone](metadata_tombstone.md) | 5 |  | table |
@@ -23,52 +23,52 @@
 ```mermaid
 erDiagram
 
-"data_model" }o--o| "data_model_property" : "FOREIGN KEY (id, current_property_id) REFERENCES data_model_property (data_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"data_model_activation" }o--|| "data_model" : "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"data_model_activation" }o--|| "data_model_property" : "FOREIGN KEY (data_model_id, data_model_property_id) REFERENCES data_model_property (data_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"data_model_activation" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"data_model_property" }o--|| "data_model" : "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"data_model_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"data_model_tombstone" }o--|| "data_model" : "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"data_model_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"authorization_model" }o--o| "authorization_model_property" : "FOREIGN KEY (id, current_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"authorization_model_activation" }o--|| "authorization_model" : "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"authorization_model_activation" }o--|| "authorization_model_property" : "FOREIGN KEY (authorization_model_id, authorization_model_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"authorization_model_activation" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"authorization_model_property" }o--|| "authorization_model" : "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"authorization_model_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"authorization_model_tombstone" }o--|| "authorization_model" : "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"authorization_model_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "metadata" }o--o| "metadata_property" : "FOREIGN KEY (id, current_property_id, generation) REFERENCES metadata_property (metadata_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "metadata_property" }o--|| "metadata" : "FOREIGN KEY (metadata_id) REFERENCES metadata (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "metadata_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "metadata_tombstone" }o--|| "metadata" : "FOREIGN KEY (metadata_id) REFERENCES metadata (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "metadata_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"relationship" }o--|| "data_model" : "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship" }o--|| "authorization_model" : "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship" }o--o| "relationship_property" : "FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_property" }o--|| "relationship" : "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_tombstone" }o--|| "relationship" : "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
-"data_model" {
+"authorization_model" {
   TEXT created_at
   TEXT current_property_id FK
   INTEGER generation
   TEXT id PK
 }
-"data_model_activation" {
+"authorization_model_activation" {
+  TEXT authorization_model_id FK
+  TEXT authorization_model_property_id FK
   TEXT created_at
   TEXT created_by_transaction_id FK
-  TEXT data_model_id FK
-  TEXT data_model_property_id FK
   INTEGER generation
   TEXT id PK
 }
-"data_model_property" {
+"authorization_model_property" {
+  TEXT authorization_model_id FK
   TEXT created_at
   TEXT created_by_transaction_id FK
-  TEXT data_model_id FK
   TEXT definition_json
   TEXT id PK
   INTEGER revision
 }
-"data_model_tombstone" {
+"authorization_model_tombstone" {
+  TEXT authorization_model_id FK
   TEXT created_at
   TEXT created_by_transaction_id FK
-  TEXT data_model_id FK
   TEXT id PK
   INTEGER revision
 }
@@ -100,9 +100,9 @@ erDiagram
   INTEGER revision
 }
 "relationship" {
+  TEXT authorization_model_id FK
   TEXT created_at
   TEXT current_property_id FK
-  TEXT data_model_id FK
   INTEGER generation FK
   TEXT id PK
   TEXT relation_id

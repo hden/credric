@@ -10,7 +10,7 @@ With JDK 25, Clojure CLI, Babashka, and [Souther 0.5.0](https://github.com/south
 bb test
 ```
 
-This compiles the Souther models and examples before running the Clojure suite.
+This compiles the Souther models and examples before running the Clojure suite with [Kaocha](https://cljdoc.org/d/lambdaisland/kaocha/1.91.1392).
 
 Open one embedded TursoDB file per tenant. `open!` applies the bundled migrations and stores the initial policy on first open. Use `with-open` to release the JDBC connection.
 
@@ -61,7 +61,7 @@ The prototype is for trusted in-process use. The host authenticates the actor an
 
 ## Persistence and deployment
 
-The [authorization policy vocabulary](docs/vocabulary.md#authorization-rules) describes the contents of the current `data_model` table. The [database naming rules](docs/database-design.md) define atom, property, tombstone, and transaction records. The [SQL migrations](resources/migrations.edn) install the physical schema for one tenant DB, including metadata scoped to `system`, `user`, or `app`. Metadata attaches to a stable target key, so an external reference can carry labels before it appears in a relationship.
+The [authorization policy vocabulary](docs/vocabulary.md#authorization-rules) describes the contents of the current `authorization_model` table. The [database naming rules](docs/database-design.md) define atom, property, tombstone, and transaction records. The [SQL migrations](resources/migrations.edn) install the physical schema for one tenant DB, including metadata scoped to `system`, `user`, or `app`. Metadata attaches to a stable target key, so an external reference can carry labels before it appears in a relationship.
 
 ### Database migrations
 

@@ -3,7 +3,7 @@
    [babashka.fs :as fs]
    [babashka.process :refer [shell]]))
 
-(def clojure-paths ["src" "test" "dev" "bb.edn" "deps.edn" "resources/migrations.edn"])
+(def clojure-paths ["src" "test" "dev" "bb.edn" "deps.edn" "tests.edn" "resources/migrations.edn"])
 
 (defn lint []
   (apply shell "clj-kondo" "--lint" clojure-paths)

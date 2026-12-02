@@ -66,9 +66,9 @@ erDiagram
   TEXT request_id
 }
 "relationship" {
+  TEXT authorization_model_id FK
   TEXT created_at
   TEXT current_property_id FK
-  TEXT data_model_id FK
   INTEGER generation FK
   TEXT id PK
   TEXT relation_id

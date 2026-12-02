@@ -22,7 +22,7 @@ CREATE TABLE "transaction" (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, actor
 | client_ref | TEXT | '' | false |  |  | JSON tuple of client kind, authority, and ID, or the empty string. |
 | created_at | TEXT |  | true |  |  |  |
 | generation | INTEGER |  | true |  |  |  |
-| id | TEXT |  | false | [data_model_activation](data_model_activation.md) [data_model_property](data_model_property.md) [data_model_tombstone](data_model_tombstone.md) [metadata_property](metadata_property.md) [metadata_tombstone](metadata_tombstone.md) [relationship_property](relationship_property.md) [relationship_tombstone](relationship_tombstone.md) |  |  |
+| id | TEXT |  | false | [authorization_model_activation](authorization_model_activation.md) [authorization_model_property](authorization_model_property.md) [authorization_model_tombstone](authorization_model_tombstone.md) [metadata_property](metadata_property.md) [metadata_tombstone](metadata_tombstone.md) [relationship_property](relationship_property.md) [relationship_tombstone](relationship_tombstone.md) |  |  |
 | idempotency_key | TEXT |  | true |  |  |  |
 | intent_json | TEXT |  | true |  |  | Normalized command used to compare retries. |
 | request_id | TEXT |  | true |  |  |  |
@@ -48,9 +48,9 @@ CREATE TABLE "transaction" (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, actor
 ```mermaid
 erDiagram
 
-"data_model_activation" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"data_model_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"data_model_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"authorization_model_activation" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"authorization_model_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"authorization_model_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "metadata_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "metadata_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
@@ -67,26 +67,26 @@ erDiagram
   TEXT intent_json
   TEXT request_id
 }
-"data_model_activation" {
+"authorization_model_activation" {
+  TEXT authorization_model_id FK
+  TEXT authorization_model_property_id FK
   TEXT created_at
   TEXT created_by_transaction_id FK
-  TEXT data_model_id FK
-  TEXT data_model_property_id FK
   INTEGER generation
   TEXT id PK
 }
-"data_model_property" {
+"authorization_model_property" {
+  TEXT authorization_model_id FK
   TEXT created_at
   TEXT created_by_transaction_id FK
-  TEXT data_model_id FK
   TEXT definition_json
   TEXT id PK
   INTEGER revision
 }
-"data_model_tombstone" {
+"authorization_model_tombstone" {
+  TEXT authorization_model_id FK
   TEXT created_at
   TEXT created_by_transaction_id FK
-  TEXT data_model_id FK
   TEXT id PK
   INTEGER revision
 }

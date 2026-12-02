@@ -2,7 +2,7 @@
   "name": "Credric tenant database",
   "tables": [
     {
-      "name": "data_model",
+      "name": "authorization_model",
       "type": "table",
       "comment": "Policy atom. The embedded library bootstraps one active policy per tenant.",
       "columns": [
@@ -30,9 +30,9 @@
       ],
       "indexes": [
         {
-          "name": "sqlite_autoindex_data_model_1",
+          "name": "sqlite_autoindex_authorization_model_1",
           "def": "PRIMARY KEY (id)",
-          "table": "data_model",
+          "table": "authorization_model",
           "columns": [
             "id"
           ]
@@ -42,35 +42,45 @@
         {
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (id, current_property_id) REFERENCES data_model_property (data_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "data_model",
-          "referenced_table": "data_model_property",
+          "def": "FOREIGN KEY (id, current_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "authorization_model",
+          "referenced_table": "authorization_model_property",
           "columns": [
             "id",
             "current_property_id"
           ],
           "referenced_columns": [
-            "data_model_id",
+            "authorization_model_id",
             "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_data_model_1",
+          "name": "sqlite_autoindex_authorization_model_1",
           "type": "PRIMARY KEY",
           "def": "PRIMARY KEY (id)",
-          "table": "data_model",
+          "table": "authorization_model",
           "columns": [
             "id"
           ]
         }
       ],
-      "def": "CREATE TABLE data_model (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, FOREIGN KEY (id, current_property_id) REFERENCES data_model_property (data_model_id, id))"
+      "def": "CREATE TABLE authorization_model (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, FOREIGN KEY (id, current_property_id) REFERENCES authorization_model_property (authorization_model_id, id))"
     },
     {
-      "name": "data_model_activation",
+      "name": "authorization_model_activation",
       "type": "table",
       "comment": "Records the policy revision activated at bootstrap.",
       "columns": [
+        {
+          "name": "authorization_model_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "authorization_model_property_id",
+          "type": "TEXT",
+          "nullable": false
+        },
         {
           "name": "created_at",
           "type": "TEXT",
@@ -78,16 +88,6 @@
         },
         {
           "name": "created_by_transaction_id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "data_model_id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "data_model_property_id",
           "type": "TEXT",
           "nullable": false
         },
@@ -104,19 +104,19 @@
       ],
       "indexes": [
         {
-          "name": "sqlite_autoindex_data_model_activation_1",
+          "name": "sqlite_autoindex_authorization_model_activation_1",
           "def": "PRIMARY KEY (id)",
-          "table": "data_model_activation",
+          "table": "authorization_model_activation",
           "columns": [
             "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_data_model_activation_2",
-          "def": "UNIQUE (data_model_id, generation)",
-          "table": "data_model_activation",
+          "name": "sqlite_autoindex_authorization_model_activation_2",
+          "def": "UNIQUE (authorization_model_id, generation)",
+          "table": "authorization_model_activation",
           "columns": [
-            "data_model_id",
+            "authorization_model_id",
             "generation"
           ]
         }
@@ -125,15 +125,15 @@
         {
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (data_model_id, data_model_property_id) REFERENCES data_model_property (data_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "data_model_activation",
-          "referenced_table": "data_model_property",
+          "def": "FOREIGN KEY (authorization_model_id, authorization_model_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "authorization_model_activation",
+          "referenced_table": "authorization_model_property",
           "columns": [
-            "data_model_id",
-            "data_model_property_id"
+            "authorization_model_id",
+            "authorization_model_property_id"
           ],
           "referenced_columns": [
-            "data_model_id",
+            "authorization_model_id",
             "id"
           ]
         },
@@ -141,7 +141,7 @@
           "name": "- (Foreign key ID: 1)",
           "type": "FOREIGN KEY",
           "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "data_model_activation",
+          "table": "authorization_model_activation",
           "referenced_table": "transaction",
           "columns": [
             "created_by_transaction_id"
@@ -153,43 +153,48 @@
         {
           "name": "- (Foreign key ID: 2)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "data_model_activation",
-          "referenced_table": "data_model",
+          "def": "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "authorization_model_activation",
+          "referenced_table": "authorization_model",
           "columns": [
-            "data_model_id"
+            "authorization_model_id"
           ],
           "referenced_columns": [
             "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_data_model_activation_1",
+          "name": "sqlite_autoindex_authorization_model_activation_1",
           "type": "PRIMARY KEY",
           "def": "PRIMARY KEY (id)",
-          "table": "data_model_activation",
+          "table": "authorization_model_activation",
           "columns": [
             "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_data_model_activation_2",
+          "name": "sqlite_autoindex_authorization_model_activation_2",
           "type": "UNIQUE",
-          "def": "UNIQUE (data_model_id, generation)",
-          "table": "data_model_activation",
+          "def": "UNIQUE (authorization_model_id, generation)",
+          "table": "authorization_model_activation",
           "columns": [
-            "data_model_id",
+            "authorization_model_id",
             "generation"
           ]
         }
       ],
-      "def": "CREATE TABLE data_model_activation (id TEXT PRIMARY KEY NOT NULL, data_model_id TEXT NOT NULL REFERENCES data_model (id), data_model_property_id TEXT NOT NULL, generation INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (data_model_id, generation), FOREIGN KEY (data_model_id, data_model_property_id) REFERENCES data_model_property (data_model_id, id))"
+      "def": "CREATE TABLE authorization_model_activation (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), authorization_model_property_id TEXT NOT NULL, generation INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (authorization_model_id, generation), FOREIGN KEY (authorization_model_id, authorization_model_property_id) REFERENCES authorization_model_property (authorization_model_id, id))"
     },
     {
-      "name": "data_model_property",
+      "name": "authorization_model_property",
       "type": "table",
       "comment": "Immutable policy definition read by the authorization evaluator.",
       "columns": [
+        {
+          "name": "authorization_model_id",
+          "type": "TEXT",
+          "nullable": false
+        },
         {
           "name": "created_at",
           "type": "TEXT",
@@ -197,11 +202,6 @@
         },
         {
           "name": "created_by_transaction_id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "data_model_id",
           "type": "TEXT",
           "nullable": false
         },
@@ -224,28 +224,28 @@
       ],
       "indexes": [
         {
-          "name": "sqlite_autoindex_data_model_property_1",
+          "name": "sqlite_autoindex_authorization_model_property_1",
           "def": "PRIMARY KEY (id)",
-          "table": "data_model_property",
+          "table": "authorization_model_property",
           "columns": [
             "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_data_model_property_2",
-          "def": "UNIQUE (data_model_id, id)",
-          "table": "data_model_property",
+          "name": "sqlite_autoindex_authorization_model_property_2",
+          "def": "UNIQUE (authorization_model_id, id)",
+          "table": "authorization_model_property",
           "columns": [
-            "data_model_id",
+            "authorization_model_id",
             "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_data_model_property_3",
-          "def": "UNIQUE (data_model_id, revision)",
-          "table": "data_model_property",
+          "name": "sqlite_autoindex_authorization_model_property_3",
+          "def": "UNIQUE (authorization_model_id, revision)",
+          "table": "authorization_model_property",
           "columns": [
-            "data_model_id",
+            "authorization_model_id",
             "revision"
           ]
         }
@@ -255,7 +255,7 @@
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
           "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "data_model_property",
+          "table": "authorization_model_property",
           "referenced_table": "transaction",
           "columns": [
             "created_by_transaction_id"
@@ -267,53 +267,58 @@
         {
           "name": "- (Foreign key ID: 1)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "data_model_property",
-          "referenced_table": "data_model",
+          "def": "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "authorization_model_property",
+          "referenced_table": "authorization_model",
           "columns": [
-            "data_model_id"
+            "authorization_model_id"
           ],
           "referenced_columns": [
             "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_data_model_property_1",
+          "name": "sqlite_autoindex_authorization_model_property_1",
           "type": "PRIMARY KEY",
           "def": "PRIMARY KEY (id)",
-          "table": "data_model_property",
+          "table": "authorization_model_property",
           "columns": [
             "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_data_model_property_2",
+          "name": "sqlite_autoindex_authorization_model_property_2",
           "type": "UNIQUE",
-          "def": "UNIQUE (data_model_id, id)",
-          "table": "data_model_property",
+          "def": "UNIQUE (authorization_model_id, id)",
+          "table": "authorization_model_property",
           "columns": [
-            "data_model_id",
+            "authorization_model_id",
             "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_data_model_property_3",
+          "name": "sqlite_autoindex_authorization_model_property_3",
           "type": "UNIQUE",
-          "def": "UNIQUE (data_model_id, revision)",
-          "table": "data_model_property",
+          "def": "UNIQUE (authorization_model_id, revision)",
+          "table": "authorization_model_property",
           "columns": [
-            "data_model_id",
+            "authorization_model_id",
             "revision"
           ]
         }
       ],
-      "def": "CREATE TABLE data_model_property (id TEXT PRIMARY KEY NOT NULL, data_model_id TEXT NOT NULL REFERENCES data_model (id), revision INTEGER NOT NULL, definition_json TEXT NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (data_model_id, id), UNIQUE (data_model_id, revision))"
+      "def": "CREATE TABLE authorization_model_property (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), revision INTEGER NOT NULL, definition_json TEXT NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (authorization_model_id, id), UNIQUE (authorization_model_id, revision))"
     },
     {
-      "name": "data_model_tombstone",
+      "name": "authorization_model_tombstone",
       "type": "table",
       "comment": "Reserved for policy deletion.",
       "columns": [
+        {
+          "name": "authorization_model_id",
+          "type": "TEXT",
+          "nullable": false
+        },
         {
           "name": "created_at",
           "type": "TEXT",
@@ -321,11 +326,6 @@
         },
         {
           "name": "created_by_transaction_id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "data_model_id",
           "type": "TEXT",
           "nullable": false
         },
@@ -342,19 +342,19 @@
       ],
       "indexes": [
         {
-          "name": "sqlite_autoindex_data_model_tombstone_1",
+          "name": "sqlite_autoindex_authorization_model_tombstone_1",
           "def": "PRIMARY KEY (id)",
-          "table": "data_model_tombstone",
+          "table": "authorization_model_tombstone",
           "columns": [
             "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_data_model_tombstone_2",
-          "def": "UNIQUE (data_model_id, revision)",
-          "table": "data_model_tombstone",
+          "name": "sqlite_autoindex_authorization_model_tombstone_2",
+          "def": "UNIQUE (authorization_model_id, revision)",
+          "table": "authorization_model_tombstone",
           "columns": [
-            "data_model_id",
+            "authorization_model_id",
             "revision"
           ]
         }
@@ -364,7 +364,7 @@
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
           "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "data_model_tombstone",
+          "table": "authorization_model_tombstone",
           "referenced_table": "transaction",
           "columns": [
             "created_by_transaction_id"
@@ -376,37 +376,37 @@
         {
           "name": "- (Foreign key ID: 1)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "data_model_tombstone",
-          "referenced_table": "data_model",
+          "def": "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "authorization_model_tombstone",
+          "referenced_table": "authorization_model",
           "columns": [
-            "data_model_id"
+            "authorization_model_id"
           ],
           "referenced_columns": [
             "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_data_model_tombstone_1",
+          "name": "sqlite_autoindex_authorization_model_tombstone_1",
           "type": "PRIMARY KEY",
           "def": "PRIMARY KEY (id)",
-          "table": "data_model_tombstone",
+          "table": "authorization_model_tombstone",
           "columns": [
             "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_data_model_tombstone_2",
+          "name": "sqlite_autoindex_authorization_model_tombstone_2",
           "type": "UNIQUE",
-          "def": "UNIQUE (data_model_id, revision)",
-          "table": "data_model_tombstone",
+          "def": "UNIQUE (authorization_model_id, revision)",
+          "table": "authorization_model_tombstone",
           "columns": [
-            "data_model_id",
+            "authorization_model_id",
             "revision"
           ]
         }
       ],
-      "def": "CREATE TABLE data_model_tombstone (id TEXT PRIMARY KEY NOT NULL, data_model_id TEXT NOT NULL REFERENCES data_model (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (data_model_id, revision))"
+      "def": "CREATE TABLE authorization_model_tombstone (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (authorization_model_id, revision))"
     },
     {
       "name": "metadata",
@@ -799,6 +799,11 @@
       "comment": "Stable tuple and its current state. External references require no master rows.",
       "columns": [
         {
+          "name": "authorization_model_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
           "name": "created_at",
           "type": "TEXT",
           "nullable": true
@@ -808,11 +813,6 @@
           "type": "TEXT",
           "nullable": true,
           "comment": "Null when a relationship has been revoked."
-        },
-        {
-          "name": "data_model_id",
-          "type": "TEXT",
-          "nullable": false
         },
         {
           "name": "generation",
@@ -863,10 +863,10 @@
       "indexes": [
         {
           "name": "relationship_current_by_subject",
-          "def": "CREATE INDEX relationship_current_by_subject ON relationship (data_model_id, subject_type_id, subject_ref, subject_relation_id) WHERE current_property_id IS NOT NULL",
+          "def": "CREATE INDEX relationship_current_by_subject ON relationship (authorization_model_id, subject_type_id, subject_ref, subject_relation_id) WHERE current_property_id IS NOT NULL",
           "table": "relationship",
           "columns": [
-            "data_model_id",
+            "authorization_model_id",
             "subject_type_id",
             "subject_ref",
             "subject_relation_id"
@@ -874,10 +874,10 @@
         },
         {
           "name": "relationship_current_by_target",
-          "def": "CREATE INDEX relationship_current_by_target ON relationship (data_model_id, target_type_id, target_ref, relation_id) WHERE current_property_id IS NOT NULL",
+          "def": "CREATE INDEX relationship_current_by_target ON relationship (authorization_model_id, target_type_id, target_ref, relation_id) WHERE current_property_id IS NOT NULL",
           "table": "relationship",
           "columns": [
-            "data_model_id",
+            "authorization_model_id",
             "target_type_id",
             "target_ref",
             "relation_id"
@@ -893,10 +893,10 @@
         },
         {
           "name": "sqlite_autoindex_relationship_2",
-          "def": "UNIQUE (data_model_id, target_type_id, target_ref, relation_id, subject_type_id, subject_ref, subject_relation_id)",
+          "def": "UNIQUE (authorization_model_id, target_type_id, target_ref, relation_id, subject_type_id, subject_ref, subject_relation_id)",
           "table": "relationship",
           "columns": [
-            "data_model_id",
+            "authorization_model_id",
             "target_type_id",
             "target_ref",
             "relation_id",
@@ -927,11 +927,11 @@
         {
           "name": "- (Foreign key ID: 1)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "def": "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
           "table": "relationship",
-          "referenced_table": "data_model",
+          "referenced_table": "authorization_model",
           "columns": [
-            "data_model_id"
+            "authorization_model_id"
           ],
           "referenced_columns": [
             "id"
@@ -949,10 +949,10 @@
         {
           "name": "sqlite_autoindex_relationship_2",
           "type": "UNIQUE",
-          "def": "UNIQUE (data_model_id, target_type_id, target_ref, relation_id, subject_type_id, subject_ref, subject_relation_id)",
+          "def": "UNIQUE (authorization_model_id, target_type_id, target_ref, relation_id, subject_type_id, subject_ref, subject_relation_id)",
           "table": "relationship",
           "columns": [
-            "data_model_id",
+            "authorization_model_id",
             "target_type_id",
             "target_ref",
             "relation_id",
@@ -962,7 +962,7 @@
           ]
         }
       ],
-      "def": "CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, data_model_id TEXT NOT NULL REFERENCES data_model (id), target_type_id TEXT NOT NULL, target_ref TEXT NOT NULL, relation_id TEXT NOT NULL, subject_type_id TEXT NOT NULL, subject_ref TEXT NOT NULL, subject_relation_id TEXT NOT NULL DEFAULT '', UNIQUE (data_model_id, target_type_id, target_ref, relation_id, subject_type_id, subject_ref, subject_relation_id), FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision))"
+      "def": "CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), target_type_id TEXT NOT NULL, target_ref TEXT NOT NULL, relation_id TEXT NOT NULL, subject_type_id TEXT NOT NULL, subject_ref TEXT NOT NULL, subject_relation_id TEXT NOT NULL DEFAULT '', UNIQUE (authorization_model_id, target_type_id, target_ref, relation_id, subject_type_id, subject_ref, subject_relation_id), FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision))"
     },
     {
       "name": "relationship_property",
@@ -1423,76 +1423,50 @@
   ],
   "relations": [
     {
-      "table": "data_model",
+      "table": "authorization_model",
       "columns": [
         "id",
         "current_property_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "data_model_property",
+      "parent_table": "authorization_model_property",
       "parent_columns": [
-        "data_model_id",
+        "authorization_model_id",
         "id"
       ],
       "parent_cardinality": "zero_or_one",
-      "def": "FOREIGN KEY (id, current_property_id) REFERENCES data_model_property (data_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (id, current_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "data_model_activation",
+      "table": "authorization_model_activation",
       "columns": [
-        "data_model_id"
+        "authorization_model_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "data_model",
+      "parent_table": "authorization_model",
       "parent_columns": [
         "id"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "data_model_activation",
+      "table": "authorization_model_activation",
       "columns": [
-        "data_model_id",
-        "data_model_property_id"
+        "authorization_model_id",
+        "authorization_model_property_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "data_model_property",
+      "parent_table": "authorization_model_property",
       "parent_columns": [
-        "data_model_id",
+        "authorization_model_id",
         "id"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (data_model_id, data_model_property_id) REFERENCES data_model_property (data_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (authorization_model_id, authorization_model_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "data_model_activation",
-      "columns": [
-        "created_by_transaction_id"
-      ],
-      "cardinality": "zero_or_more",
-      "parent_table": "transaction",
-      "parent_columns": [
-        "id"
-      ],
-      "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-    },
-    {
-      "table": "data_model_property",
-      "columns": [
-        "data_model_id"
-      ],
-      "cardinality": "zero_or_more",
-      "parent_table": "data_model",
-      "parent_columns": [
-        "id"
-      ],
-      "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-    },
-    {
-      "table": "data_model_property",
+      "table": "authorization_model_activation",
       "columns": [
         "created_by_transaction_id"
       ],
@@ -1505,20 +1479,46 @@
       "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "data_model_tombstone",
+      "table": "authorization_model_property",
       "columns": [
-        "data_model_id"
+        "authorization_model_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "data_model",
+      "parent_table": "authorization_model",
       "parent_columns": [
         "id"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "data_model_tombstone",
+      "table": "authorization_model_property",
+      "columns": [
+        "created_by_transaction_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "transaction",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "authorization_model_tombstone",
+      "columns": [
+        "authorization_model_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "authorization_model",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "authorization_model_tombstone",
       "columns": [
         "created_by_transaction_id"
       ],
@@ -1602,15 +1602,15 @@
     {
       "table": "relationship",
       "columns": [
-        "data_model_id"
+        "authorization_model_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "data_model",
+      "parent_table": "authorization_model",
       "parent_columns": [
         "id"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
       "table": "relationship",

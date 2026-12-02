@@ -25,10 +25,10 @@
                   second-tenant (turso/connect (file "second.db"))]
         (doseq [connection [first-tenant second-tenant]]
           (let [database (turso/capabilities connection)]
-            (is (= ["001-initial" "002-atomic-records" "003-identifier-vocabulary"] (migrations/migrate! database)))
+            (is (= ["001-initial" "002-atomic-records" "003-identifier-vocabulary" "004-authorization-model"] (migrations/migrate! database)))
             (is (= [] (migrations/migrate! database)))
-            (is (= [{:id "001-initial"} {:id "002-atomic-records"} {:id "003-identifier-vocabulary"}]
-                   (turso/query! connection ["SELECT id FROM schema_migration"])))
+            (is (= [{:id "001-initial"} {:id "002-atomic-records"} {:id "003-identifier-vocabulary"} {:id "004-authorization-model"}]
+                   (turso/query! connection ["SELECT id FROM schema_migration ORDER BY position"])))
             (is (= [{:name "relationship"}]
                    (turso/query! connection ["SELECT name FROM sqlite_schema WHERE name = 'relationship'"])))
             (is (empty? (turso/query! connection ["PRAGMA foreign_key_check"])))))))))
@@ -57,16 +57,16 @@
           (migrations/migrate! database initial)
           (is (thrown? SQLException
                        (migrations/migrate! database
-                                            (conj initial {:id "004-broken"
+                                            (conj initial {:id "005-broken"
                                                            :sql (str "CREATE TABLE probe (id INTEGER);\n"
                                                                      "--;;\n"
                                                                      "INSERT INTO missing VALUES(1);")}))))
           (is (empty? (turso/query! connection ["SELECT name FROM sqlite_schema WHERE name = 'probe'"])))
-          (is (= [{:id "001-initial"} {:id "002-atomic-records"} {:id "003-identifier-vocabulary"}]
-                 (turso/query! connection ["SELECT id FROM schema_migration"])))
-          (is (= ["004-broken"]
+          (is (= [{:id "001-initial"} {:id "002-atomic-records"} {:id "003-identifier-vocabulary"} {:id "004-authorization-model"}]
+                 (turso/query! connection ["SELECT id FROM schema_migration ORDER BY position"])))
+          (is (= ["005-broken"]
                  (migrations/migrate! database
-                                      (conj initial {:id "004-broken" :sql "CREATE TABLE probe (id INTEGER);"})))))))))
+                                      (conj initial {:id "005-broken" :sql "CREATE TABLE probe (id INTEGER);"})))))))))
 
 (deftest atomic-records-upgrade-preserves-existing-write-history
   (with-tenant-files
@@ -92,10 +92,26 @@
                        "UPDATE metadata_entry SET generation=1, current_generation=1"
                        "INSERT INTO idempotency_receipt (actor_ref, idempotency_key, intent_json, outcome_json, transaction_id, expires_at) VALUES ('aya', 'applied', '{}', '{\"generation\":1}', 'apply', '2026-02-01'), ('aya', 'no-op', '{}', '{\"generation\":2}', NULL, '2026-02-01')"]]
             (execute! [sql]))
-          (is (= ["002-atomic-records" "003-identifier-vocabulary"] (migrations/migrate! database)))
+          (is (= ["002-atomic-records" "003-identifier-vocabulary"]
+                 (migrations/migrate! database (subvec migrations 0 3))))
+          (testing "the rename also applies to a populated tenant already at migration 003"
+            (execute! ["INSERT INTO data_model_tombstone VALUES ('tombstone', 'docs', 2, '2026-01-02', 'revoke')"])
+            (is (= ["004-authorization-model"] (migrations/migrate! database)))
+            (is (= [{:authorization_model_id "docs" :revision 1 :generation 1}]
+                   (query! ["SELECT a.authorization_model_id, p.revision, a.generation
+                             FROM authorization_model_activation a
+                             JOIN authorization_model_property p ON p.id = a.authorization_model_property_id
+                               AND p.authorization_model_id = a.authorization_model_id"])))
+            (is (= [{:authorization_model_id "docs" :revision 2 :created_by_transaction_id "revoke"}]
+                   (query! ["SELECT authorization_model_id, revision, created_by_transaction_id FROM authorization_model_tombstone"])))
+            (is (= [{:authorization_model_id "docs"}]
+                   (query! ["SELECT DISTINCT authorization_model_id FROM relationship"])))
+            (is (empty? (query! ["SELECT name FROM sqlite_schema WHERE name GLOB 'data_model*'"])))
+            (is (thrown? SQLException
+                         (execute! ["UPDATE relationship SET authorization_model_id = 'missing' WHERE id = 'active'"]))))
           (is (= [{:id "acme"}] (query! ["SELECT id FROM tenant"])))
           (is (= [{:definition_json "{}" :created_by_transaction_id "apply"}]
-                 (query! ["SELECT p.definition_json, p.created_by_transaction_id FROM data_model d JOIN data_model_property p ON p.id = d.current_property_id"])))
+                 (query! ["SELECT p.definition_json, p.created_by_transaction_id FROM authorization_model d JOIN authorization_model_property p ON p.id = d.current_property_id"])))
           (is (= [{:id "active" :revision 1 :created_by_transaction_id "apply"}]
                  (query! ["SELECT r.id, p.revision, p.created_by_transaction_id FROM relationship r JOIN relationship_property p ON p.id = r.current_property_id"])))
           (is (= [{:relationship_id "revoked" :revision 2 :created_by_transaction_id "revoke"}]

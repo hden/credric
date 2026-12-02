@@ -17,7 +17,7 @@ An alias belongs to the entity's properties. For an optional lookup API, the loo
 
 ## Authorization rules
 
-The SQL table currently called `data_model` identifies an independently versioned set of authorization rules in a tenant. Its property record contains the relation declarations and permission expressions. The atom selects the active property. For example, the rules can declare that `docs/report` accepts a direct user on `docs/editor` and that editors can perform `docs/edit`. A relationship separately says that Aya is an editor of report 42.
+The SQL table `authorization_model` identifies an independently versioned set of authorization rules in a tenant. Its property record contains the relation declarations and permission expressions. The atom selects the active property. For example, the rules can declare that `docs/report` accepts a direct user on `docs/editor` and that editors can perform `docs/edit`. A relationship separately says that Aya is an editor of report 42.
 
 **Authorization policy** describes that concept. `policy` is a candidate physical name. A tenant can use model revisions to publish new rules and test their compatibility with existing relationships.
 

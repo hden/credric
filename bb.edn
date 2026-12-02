@@ -11,8 +11,10 @@
          format {:doc "Apply Standard Clojure Style"
                  :task (tasks/format-clojure)}
          erd {:doc "Generate docs/db from a fresh migrated Turso database"
+              :depends [model]
               :task (tasks/erd false)}
          erd-check {:doc "Fail if docs/db differs from the migrated schema"
+                    :depends [model]
                     :task (tasks/erd true)}
          check {:doc "Run lint, tests, and the database docs drift check"
                 :depends [lint test erd-check]}

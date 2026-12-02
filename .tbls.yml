@@ -2,15 +2,15 @@ name: Credric tenant database
 comments:
   - table: tenant
     tableComment: Singleton tenant identity, checked when the library opens the database.
-  - table: data_model
+  - table: authorization_model
     tableComment: Policy atom. The embedded library bootstraps one active policy per tenant.
-  - table: data_model_property
+  - table: authorization_model_property
     tableComment: Immutable policy definition read by the authorization evaluator.
     columnComments:
       definition_json: Relation declarations and permission rules in a JSON object.
-  - table: data_model_activation
+  - table: authorization_model_activation
     tableComment: Records the policy revision activated at bootstrap.
-  - table: data_model_tombstone
+  - table: authorization_model_tombstone
     tableComment: Reserved for policy deletion.
   - table: metadata
     tableComment: Reserved for the metadata API. Metadata properties attach to target references.

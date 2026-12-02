@@ -105,9 +105,9 @@
 
 (defn- active-models [query! where]
   (query! (sql (cond-> {:select [[:d.id :model_id] :p.definition_json]
-                        :from [[:data_model :d]]
-                        :join [[:data_model_property :p]
-                               [:and [:= :p.id :d.current_property_id] [:= :p.data_model_id :d.id]]]}
+                        :from [[:authorization_model :d]]
+                        :join [[:authorization_model_property :p]
+                               [:and [:= :p.id :d.current_property_id] [:= :p.authorization_model_id :d.id]]]}
                  where (assoc :where where)))))
 
 (defn- now [] (str (Instant/now)))
@@ -123,14 +123,14 @@
               :actor_ref (encode-caller {:type :credric.system/service
                                          :authority "credric" :id "bootstrap"})
               :client_ref ""})
-    (insert! execute! :data_model {:id model-id :created_at created-at})
-    (insert! execute! :data_model_property
-             (assoc audit :id property-id :data_model_id model-id
+    (insert! execute! :authorization_model {:id model-id :created_at created-at})
+    (insert! execute! :authorization_model_property
+             (assoc audit :id property-id :authorization_model_id model-id
                     :revision 1 :definition_json (encode-model model)))
-    (insert! execute! :data_model_activation
-             (assoc audit :id (id/new-id) :data_model_id model-id
-                    :data_model_property_id property-id :generation 1))
-    (execute! (sql {:update :data_model
+    (insert! execute! :authorization_model_activation
+             (assoc audit :id (id/new-id) :authorization_model_id model-id
+                    :authorization_model_property_id property-id :generation 1))
+    (execute! (sql {:update :authorization_model
                     :set {:generation 1 :current_property_id property-id}
                     :where [:= :id model-id]}))
     model-id))
@@ -158,7 +158,7 @@
     (throw (ex-info "Active policy is missing from the database" {:model-id model-id}))))
 
 (defn- tuple-fields [model-id {:keys [target relation subject subject-relation]}]
-  {:data_model_id model-id
+  {:authorization_model_id model-id
    :target_type_id (qualified-text (:type target))
    :target_ref (json/write-str [(:authority target) (:id target)])
    :relation_id (qualified-text relation)
@@ -183,7 +183,7 @@
                         (query! (sql {:select [:target_type_id :target_ref :relation_id
                                                :subject_type_id :subject_ref :subject_relation_id]
                                       :from [:relationship]
-                                      :where [:and [:= :data_model_id model-id]
+                                      :where [:and [:= :authorization_model_id model-id]
                                               [:<> :current_property_id nil]]})))})
 
 (defn- encode-intent [{:keys [operation relationship expected-generation]}]
