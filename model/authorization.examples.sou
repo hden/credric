@@ -1,0 +1,27 @@
+examples for credric.model.authorization
+
+example admitSubject
+    | "a relation can accept a user directly" :
+        ([DirectType { typeName = QualifiedName("id/user") }],
+         DirectType { typeName = QualifiedName("id/user") })
+        -> SubjectAdmitted
+    | "a relation can accept a group's members" :
+        ([DirectType { typeName = QualifiedName("id/user") },
+          SubjectSetType { typeName = QualifiedName("team/group"), relation = QualifiedName("team/member") }],
+         SubjectSetType { typeName = QualifiedName("team/group"), relation = QualifiedName("team/member") })
+        -> SubjectAdmitted
+    | "a group itself is distinct from its members" :
+        ([SubjectSetType { typeName = QualifiedName("team/group"), relation = QualifiedName("team/member") }],
+         DirectType { typeName = QualifiedName("team/group") })
+        -> SubjectNotAllowed
+    | "a group's managers are distinct from its members" :
+        ([SubjectSetType { typeName = QualifiedName("team/group"), relation = QualifiedName("team/member") }],
+         SubjectSetType { typeName = QualifiedName("team/group"), relation = QualifiedName("team/manager") })
+        -> SubjectNotAllowed
+    | "a matching localname in a different namespace is a different subject type" :
+        ([DirectType { typeName = QualifiedName("id/user") }],
+         DirectType { typeName = QualifiedName("other/user") })
+        -> SubjectNotAllowed
+    | "a relation with no declared subject types admits no subject" :
+        ([], DirectType { typeName = QualifiedName("id/user") })
+        -> SubjectNotAllowed

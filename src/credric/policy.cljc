@@ -1,10 +1,9 @@
 (ns credric.policy)
 
-(defn compatible-relationship?
-  "The model lists allowed [subject-type subject-relation] pairs per relation."
-  [model {:keys [target relation subject subject-relation]}]
-  (contains? (get-in model [:relations [(:type target) relation]] #{})
-             [(:type subject) subject-relation]))
+(defn declared-subject-types
+  "Return the [subject-type subject-relation] pairs declared on the target relation."
+  [model {:keys [target relation]}]
+  (get-in model [:relations [(:type target) relation]] #{}))
 
 (defn- reachable?
   "Traverse reference nodes with a visited set, including when a graph has cycles."

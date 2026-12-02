@@ -7,7 +7,7 @@ Credric is an embeddable relationship-based authorization library for multi-tena
 The prototype requires JDK 25, Clojure CLI, and [Souther 0.5.0](https://github.com/souther-lang/souther/releases/tag/v0.5.0). From the repository root, compile the Souther model and its examples before running the Clojure suite.
 
 ```sh
-souther compile -d target/souther model/relationship.sou model/relationship.examples.sou
+souther compile -d target/souther model/authorization.sou model/authorization.examples.sou
 clojure -M:test
 ```
 
@@ -43,10 +43,14 @@ The prototype is for trusted in-process use. The host authenticates the actor an
 
 - Resources and principals are external references. The resource service owns resource existence. The identity provider owns principal identity. An OIDC user reference uses the verified issuer and subject. An external reference can participate in a relationship without a master row.
 - A grant is a relationship that binds a principal or a subject set to a resource through a declared role relation. Parent links and group membership are relationships too. Only the model's permission rules determine what a relation permits. Qualified names identify application-defined types, relations, permissions, and metadata keys.
-- Parse external data into domain values before evaluating policy. The `.cljc` code evaluates the tenant model and coordinates the portable state transition. The application layer supplies storage, time, and ID generation. The JVM adapter uses generated Souther decoders and calls `decide` in [relationship.sou](model/relationship.sou). Souther distinguishes keeping an existing state, appending a version, appending a tombstone, a stale generation, and an exhausted generation. [Executable examples](model/relationship.examples.sou) are checked at model compilation. The tenant policy, receipt lookup, and transaction stay in Clojure.
-- Writes use immutable versions and tombstones. A successful change advances the current-state pointer and its generation. The transaction records the actor and optional API client. A matching replay returns the recorded outcome, even after later changes. An already-satisfied write creates no version. The in-memory adapter commits the state and receipt together with CAS.
+- The authorization domain distinguishes a direct subject from a named set of subjects, such as a group’s members. The JVM adapter constructs those domain values with generated Souther decoders and applies the declared relation constraint using [admitSubject](model/authorization.sou). Souther checks the [executable examples](model/authorization.examples.sou) at compile time. Pure Clojure evaluates permission rules over the relationship graph.
+- The write path handles the request and storage contract. It checks idempotency receipts and expected generations and decides when to append an immutable version or tombstone. A successful change advances the current-state pointer and its generation. The transaction records the actor and optional API client. A matching replay returns the recorded outcome, even after later changes. An already-satisfied write creates no version. The in-memory adapter commits the state and receipt together with CAS.
 - Credric-issued identifiers use canonical uppercase monotonic ULIDs. The prototype issues transaction IDs. The same convention applies to persistent relationship and metadata row IDs when the storage adapter issues them. External resource and principal IDs and caller-supplied idempotency keys keep their original formats. ULIDs sort by allocation within a running process. Commit order and compare-and-set use the stored transaction or generation state.
 - API failures use Cognitect Anomalies categories and qualified error codes. A successful permission check can return `{:allowed false}`.
+
+## Reads and writes
+
+`check` evaluates the model and active relationships from a snapshot. Writes manage receipts, version history, and current state in a single transaction. The prototype derives both views from the same store. A separate read projection can be added when query patterns justify it. Authorization checks that require a recent revocation need a snapshot that includes that change.
 
 ## Persistence and deployment
 

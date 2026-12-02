@@ -1,0 +1,23 @@
+module credric.model.authorization exposing (
+    QualifiedName, SubjectType, DirectType, SubjectSetType,
+    SubjectAdmitted, SubjectNotAllowed, admitSubject
+)
+
+data QualifiedName = String
+    invariant String.matches("[a-zA-Z0-9][a-zA-Z0-9._-]*/[a-zA-Z0-9][a-zA-Z0-9._-]*", value)
+
+// A direct subject and a named set of subjects denote different things,
+// even when the object type is the same.
+data SubjectType = DirectType | SubjectSetType
+data DirectType = { typeName: QualifiedName }
+data SubjectSetType = { typeName: QualifiedName, relation: QualifiedName }
+
+// The caller supplies the subject types declared on one relation in the
+// tenant's authorization model.
+behavior admitSubject : (declared: List<SubjectType>, candidate: SubjectType)
+    -> SubjectAdmitted | SubjectNotAllowed
+
+let admitSubject (declared, candidate) =
+    if List.contains(candidate, declared)
+        then SubjectAdmitted
+        else SubjectNotAllowed

@@ -13,7 +13,7 @@
     (when (re-matches #"[a-zA-Z0-9][a-zA-Z0-9._-]*/[a-zA-Z0-9][a-zA-Z0-9._-]*" text)
       (keyword text))))
 
-(defn- nonblank-string? [value]
+(defn nonblank-string? [value]
   (and (string? value) (not (str/blank? value))))
 
 (defn parse-ref [input]
@@ -32,27 +32,6 @@
                (or (nil? raw-subject-relation) subject-relation))
       {:target target :relation relation
        :subject subject :subject-relation subject-relation})))
-
-(defn parse-write
-  "Build a command from a trusted caller context and request data."
-  [context input]
-  (let [actor (parse-ref (:actor context))
-        raw-client (:client context)
-        client (parse-ref raw-client)
-        tuple (parse-relationship (:relationship input))
-        idempotency-key (:idempotency-key input)
-        expected-generation (:expected-generation input)]
-    (if (and actor (or (nil? raw-client) client) tuple
-             (nonblank-string? idempotency-key)
-             (contains? #{:put :delete} (:operation input))
-             (or (nil? expected-generation)
-                 (and (integer? expected-generation)
-                      (<= 0 expected-generation 9007199254740991))))
-      {:actor actor :client client :idempotency-key idempotency-key
-       :operation (:operation input) :relationship tuple
-       :expected-generation expected-generation}
-      (anomaly :incorrect :invalid-write
-               "A relationship, operation, caller and idempotency key are required."))))
 
 (defn parse-check [input]
   (let [principal (parse-ref (:principal input))

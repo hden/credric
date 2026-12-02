@@ -50,6 +50,10 @@
     (is (re-matches #"[0-7][0-9A-HJKMNP-TV-Z]{25}" (:transaction-id first-result)))
     (is (= {:changed? false :generation 1}
            (credric/write! tenant actor (command :put grant "already-present"))))
+    (is (= :credric.error/generation-mismatch
+           (:credric.error/code
+            (credric/write! tenant actor
+                            (assoc put :idempotency-key "already-present-stale" :expected-generation 0)))))
     (is (:changed? (credric/write! tenant actor (command :delete grant "revoke"))))
     (is (= (assoc first-result :replayed? true) (credric/write! tenant actor put)))
     (is (= :credric.error/idempotency-key-reused
@@ -89,3 +93,13 @@
     (is (= 1 (count (set (map :transaction-id results)))))
     (is (= 11 (count (filter :replayed? results))))
     (is (= 1 (count (credric/history tenant grant))))))
+
+(deftest grant-must-match-the-declared-subject-type
+  (let [tenant (memory/store model)
+        direct-group (dissoc grant :subject-relation)
+        wrong-set (assoc grant :subject-relation :docs/manager)]
+    (doseq [[key tuple] [["direct-group" direct-group] ["wrong-set" wrong-set]]]
+      (is (= :credric.error/relationship-not-in-model
+             (:credric.error/code (credric/write! tenant actor (command :put tuple key)))))
+      (is (empty? (credric/history tenant tuple))))
+    (is (:changed? (credric/write! tenant actor (command :put grant "members"))))))
