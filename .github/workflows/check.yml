@@ -29,6 +29,13 @@ jobs:
           cli: 1.12.3.1577
           bb: 1.13.230
           clj-kondo: 2026.12.01
+      - name: Restore Maven dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-${{ runner.arch }}-jdk25-maven-${{ hashFiles('deps.edn') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-jdk25-maven-
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
@@ -36,17 +43,24 @@ jobs:
       - uses: k1LoW/setup-tbls@v1.4.0
         with:
           version: v1.97.0
+      - name: Restore Souther compiler
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/credric/souther/v0.5.0
+          key: ${{ runner.os }}-${{ runner.arch }}-souther-v0.5.0
       - name: Install Souther
         shell: bash
         run: |
           set -euo pipefail
-          dir="$RUNNER_TEMP/souther-bin"
+          dir="$HOME/.cache/credric/souther/v0.5.0"
           mkdir -p "$dir"
           cd "$dir"
           release=https://github.com/souther-lang/souther/releases/download/v0.5.0
-          curl --fail --silent --show-error --location "$release/souther" --output souther
-          curl --fail --silent --show-error --location "$release/SHA256SUMS" --output SHA256SUMS
-          grep '  souther$' SHA256SUMS | sha256sum --check
+          checksum=556cf2848bcc4e8ae545532d85070eb194b073d86a610134eb99c0f7417b9021
+          if [[ ! -f souther ]] || ! printf '%s  souther\n' "$checksum" | sha256sum --check --status; then
+            curl --retry 3 --fail --silent --show-error --location "$release/souther" --output souther
+          fi
+          printf '%s  souther\n' "$checksum" | sha256sum --check
           chmod +x souther
           echo "$dir" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts

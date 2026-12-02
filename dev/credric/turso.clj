@@ -1,6 +1,6 @@
-(ns credric.sqlite
+(ns credric.turso
   (:import
-   (java.sql Connection PreparedStatement ResultSetMetaData)))
+   (java.sql Connection DriverManager PreparedStatement ResultSetMetaData)))
 
 (defn- bind! [^PreparedStatement statement parameters]
   (doseq [[index parameter] (map-indexed vector parameters)]
@@ -22,6 +22,15 @@
                                 [(keyword (.getColumnLabel columns index))
                                  (.getObject result index)]))))
           rows)))))
+
+(defn connect [database-file]
+  (let [connection (DriverManager/getConnection (str "jdbc:turso:" database-file))]
+    (try
+      (execute! connection ["PRAGMA foreign_keys = ON"])
+      connection
+      (catch Exception failure
+        (.close connection)
+        (throw failure)))))
 
 (defn capabilities [connection]
   {:with-write-transaction

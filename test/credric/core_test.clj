@@ -104,3 +104,27 @@
              (:credric.error/code (credric/write! tenant actor (command :put tuple key)))))
       (is (empty? (credric/history tenant tuple))))
     (is (:changed? (credric/write! tenant actor (command :put grant "members"))))))
+
+(deftest identifiers-reject-format-characters-and-preserve-opaque-unicode
+  (let [tenant (memory/store model)]
+    (doseq [code-point [0x0000 0x0085 0x00A0 0x200B 0x202E 0x2800 0xFE0F 0xE0100]]
+      (let [hidden (String. (Character/toChars code-point))]
+        (is (= :credric.error/invalid-check
+               (:credric.error/code
+                 (credric/check tenant (assoc-in query [:principal :id] (str "aya" hidden))))))
+        (is (= :credric.error/invalid-write
+               (:credric.error/code
+                 (credric/write! tenant actor (command :put grant (str "key" hidden))))))))
+    (is (= :credric.error/invalid-check
+           (:credric.error/code
+             (credric/check tenant (assoc-in query [:resource :authority] "docs .example")))))
+    (is (= :credric.error/invalid-check
+           (:credric.error/code
+             (credric/check tenant (assoc-in query [:principal :id] (str (char 0xD800)))))))
+    (let [precomposed (assoc aya :id "\u304c")
+          decomposed (assoc aya :id "\u304b\u3099")]
+      (doseq [[key tuple] [["user" (assoc membership :subject precomposed)]
+                           ["grant" grant] ["parent" parent]]]
+        (is (:changed? (credric/write! tenant actor (command :put tuple key)))))
+      (is (= {:allowed true} (credric/check tenant (assoc query :principal precomposed))))
+      (is (= {:allowed false} (credric/check tenant (assoc query :principal decomposed)))))))

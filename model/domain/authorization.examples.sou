@@ -34,7 +34,7 @@ example admitSubject
         -> SubjectAdmitted
 
 let grantId = GrantId(credric.model.identity.Ulid("01ARZ3NDEKTSV4RRFFQ69G5FAV"))
-let tenantId = TenantId("acme")
+let tenantId = TenantId(credric.model.identity.Identifier(String.codePoints("acme")))
 let userType = QualifiedName("id/user")
 let groupType = QualifiedName("team/group")
 let reportType = QualifiedName("docs/report")
@@ -49,16 +49,16 @@ let role = Role {
 }
 let report = ResourceRef {
     typeName = reportType,
-    identity = ExternalIdentity { authority = credric.model.identity.Authority("reports.example"), id = credric.model.identity.ExternalId("42") }
+    identity = ExternalIdentity { authority = credric.model.identity.Authority(credric.model.identity.Identifier(String.codePoints("reports.example"))), id = credric.model.identity.ExternalId(credric.model.identity.Identifier(String.codePoints("42"))) }
 }
 let folder = ResourceRef { ...report, typeName = folderType }
 let aya = Principal {
     typeName = userType,
-    identity = ExternalIdentity { authority = credric.model.identity.Authority("https://identity.example/"), id = credric.model.identity.ExternalId("aya") }
+    identity = ExternalIdentity { authority = credric.model.identity.Authority(credric.model.identity.Identifier(String.codePoints("https://identity.example/"))), id = credric.model.identity.ExternalId(credric.model.identity.Identifier(String.codePoints("aya"))) }
 }
 let finance = Principal {
     typeName = groupType,
-    identity = ExternalIdentity { authority = credric.model.identity.Authority("teams.example"), id = credric.model.identity.ExternalId("finance") }
+    identity = ExternalIdentity { authority = credric.model.identity.Authority(credric.model.identity.Identifier(String.codePoints("teams.example"))), id = credric.model.identity.ExternalId(credric.model.identity.Identifier(String.codePoints("finance"))) }
 }
 let directUser = DirectPrincipal { principal = aya }
 let directGroup = DirectPrincipal { principal = finance }

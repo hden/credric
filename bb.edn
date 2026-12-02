@@ -10,11 +10,11 @@
                :task (tasks/lint)}
          format {:doc "Apply Standard Clojure Style"
                  :task (tasks/format-clojure)}
-         erd {:doc "Generate the ERD from a fresh migrated database"
+         erd {:doc "Generate docs/db from a fresh migrated Turso database"
               :task (tasks/erd false)}
-         erd-check {:doc "Fail if the committed ERD differs from the migrated schema"
+         erd-check {:doc "Fail if docs/db differs from the migrated schema"
                     :task (tasks/erd true)}
-         check {:doc "Run lint, tests, and the ERD drift check"
+         check {:doc "Run lint, tests, and the database docs drift check"
                 :depends [lint test erd-check]}
          hooks {:doc "Enable this repository's Git hooks"
                 :task (tasks/install-hooks)}}}

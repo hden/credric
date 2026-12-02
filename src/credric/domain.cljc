@@ -1,6 +1,4 @@
-(ns credric.domain
-  (:require
-   [clojure.string :as str]))
+(ns credric.domain)
 
 (defn anomaly [category code message]
   {:cognitect.anomalies/category (keyword "cognitect.anomalies" (name category))
@@ -14,18 +12,15 @@
     (when (re-matches #"[a-zA-Z0-9][a-zA-Z0-9._-]*/[a-zA-Z0-9][a-zA-Z0-9._-]*" text)
       (keyword text))))
 
-(defn nonblank-string? [value]
-  (and (string? value) (not (str/blank? value))))
-
-(defn parse-ref [input]
+(defn parse-ref [valid-id? input]
   (when-let [type (qualified-name (:type input))]
-    (when (and (nonblank-string? (:authority input))
-               (nonblank-string? (:id input)))
+    (when (and (valid-id? (:authority input))
+               (valid-id? (:id input)))
       {:type type :authority (:authority input) :id (:id input)})))
 
-(defn parse-relationship [input]
-  (let [target (parse-ref (:target input))
-        subject (parse-ref (:subject input))
+(defn parse-relationship [valid-id? input]
+  (let [target (parse-ref valid-id? (:target input))
+        subject (parse-ref valid-id? (:subject input))
         relation (qualified-name (:relation input))
         raw-subject-relation (:subject-relation input)
         subject-relation (qualified-name raw-subject-relation)]
@@ -34,9 +29,9 @@
       {:target target :relation relation
        :subject subject :subject-relation subject-relation})))
 
-(defn parse-check [input]
-  (let [principal (parse-ref (:principal input))
-        resource (parse-ref (:resource input))
+(defn parse-check [valid-id? input]
+  (let [principal (parse-ref valid-id? (:principal input))
+        resource (parse-ref valid-id? (:resource input))
         permission (qualified-name (:permission input))]
     (if (and principal resource permission)
       {:principal principal :resource resource :permission permission}

@@ -7,15 +7,15 @@
 
 (defn parse-write
   "Build a command from a trusted caller context and request data."
-  [context input]
-  (let [actor (domain/parse-ref (:actor context))
+  [valid-id? context input]
+  (let [actor (domain/parse-ref valid-id? (:actor context))
         raw-client (:client context)
-        client (domain/parse-ref raw-client)
-        tuple (domain/parse-relationship (:relationship input))
+        client (domain/parse-ref valid-id? raw-client)
+        tuple (domain/parse-relationship valid-id? (:relationship input))
         idempotency-key (:idempotency-key input)
         expected-generation (:expected-generation input)]
     (if (and actor (or (nil? raw-client) client) tuple
-             (domain/nonblank-string? idempotency-key)
+             (valid-id? idempotency-key)
              (contains? #{:put :delete} (:operation input))
              (or (nil? expected-generation)
                  (and (integer? expected-generation)

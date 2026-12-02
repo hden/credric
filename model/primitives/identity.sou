@@ -1,0 +1,43 @@
+module credric.model.identity exposing (
+    Ulid, GrantId, Identifier, TenantId, Authority, ExternalId, QualifiedName, ExternalIdentity
+)
+
+// A Credric-issued ID carries the canonical ULID encoding. Allocation belongs
+// to the host's monotonic generator.
+data Ulid = String
+    invariant String.matches("[0-7][0-9A-HJKMNP-TV-Z]{25}", value)
+
+data GrantId = Ulid
+
+// Unicode 17.0 Cc, Cf, Cs, White_Space and Default_Ignorable_Code_Point,
+// plus the visually blank Braille pattern U+2800. U+0000–U+0020 are
+// covered by the lower bound in visibleCodePoint.
+let excludedIdentifierRanges = [
+    (127, 160), (173, 173), (847, 847), (1536, 1541),
+    (1564, 1564), (1757, 1757), (1807, 1807), (2192, 2193),
+    (2274, 2274), (4447, 4448), (5760, 5760), (6068, 6069),
+    (6155, 6159), (8192, 8207), (8232, 8239), (8287, 8303),
+    (10240, 10240), (12288, 12288), (12644, 12644), (55296, 57343),
+    (65024, 65039), (65279, 65279), (65440, 65440), (65520, 65531),
+    (69821, 69821), (69837, 69837), (78896, 78911), (113824, 113827),
+    (119155, 119162), (917504, 921599)
+]
+
+let visibleCodePoint (cp: Int) : Bool =
+    cp > 32 && cp <= 1114111 &&
+        Bool.not(List.any(((low, high)) -> cp >= low && cp <= high, excludedIdentifierRanges))
+
+// Raw code points preserve opaque IDs exactly. Souther String decoders apply
+// NFC, which is unsuitable for comparing IDs issued by another authority.
+data Identifier = List<Int>
+    invariant List.length(value) > 0
+    invariant List.all(visibleCodePoint, value)
+
+data TenantId = Identifier
+data Authority = Identifier
+data ExternalId = Identifier
+
+data QualifiedName = String
+    invariant String.matches("[a-zA-Z0-9][a-zA-Z0-9._-]*/[a-zA-Z0-9][a-zA-Z0-9._-]*", value)
+
+data ExternalIdentity = { authority: Authority, id: ExternalId }

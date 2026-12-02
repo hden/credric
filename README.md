@@ -44,8 +44,9 @@ The prototype is for trusted in-process use. The host authenticates the actor an
 
 - Resources and principals are external references. The resource service owns resource existence. The identity provider owns principal identity. An OIDC user reference uses the verified issuer and subject. An external reference can participate in a relationship without a master row.
 - A grant is a relationship that binds a principal or a subject set to a resource through a declared role relation. Parent links and group membership are relationships too. Only the model's permission rules determine what a relation permits. Qualified names identify application-defined types, relations, permissions, and metadata keys.
-- [Souther identity primitives](model/identity.sou) distinguish a Credric-issued ULID, a deployment's tenant ID, a namespaced model name, and an external identity scoped to its authority. [The authorization model](model/authorization.sou) composes these into principals, resource references, roles, permissions, and grants. A role describes its resource type and permitted subject forms. A grant identifies its tenant, role, resource, and direct subject or subject set.
-- The prototype calls Souther's `admitSubject` for generic relationship writes. The composed `grantRole` behavior specifies role grants and is exercised by the [Souther examples](model/authorization.examples.sou). Pure Clojure evaluates permissions over the relationship graph.
+- [Souther identity primitives](model/primitives/identity.sou) distinguish a Credric-issued ULID, a deployment's tenant ID, a namespaced model name, and an external identity scoped to its authority. [The authorization model](model/domain/authorization.sou) composes these into principals, resource references, roles, permissions, and grants. A role describes its resource type and permitted subject forms. A grant identifies its tenant, role, resource, and direct subject or subject set.
+- Identifier input rejects whitespace, Unicode controls and format characters, default-ignorable code points, and malformed surrogate values. Visible Unicode is allowed. External IDs retain their original code-point sequence for equality. The same input rule applies to caller-supplied idempotency keys.
+- The prototype calls Souther's `admitSubject` for generic relationship writes. The composed `grantRole` behavior specifies role grants and is exercised by the [Souther examples](model/domain/authorization.examples.sou). Pure Clojure evaluates permissions over the relationship graph.
 - The write path handles the request and storage contract. It checks idempotency receipts and expected generations and decides when to append an immutable version or tombstone. A successful change advances the current-state pointer and its generation. The transaction records the actor and optional API client. A matching replay returns the recorded outcome, even after later changes. An already-satisfied write creates no version. The in-memory adapter commits the state and receipt together with CAS.
 - Credric-issued identifiers use canonical uppercase monotonic ULIDs. The prototype issues transaction IDs. The same convention applies to persistent relationship and metadata row IDs when the storage adapter issues them. External resource and principal IDs and caller-supplied idempotency keys keep their original formats. ULIDs sort by allocation within a running process. Commit order and compare-and-set use the stored transaction or generation state.
 - API failures use Cognitect Anomalies categories and qualified error codes. A successful permission check can return `{:allowed false}`.
@@ -64,7 +65,7 @@ The [initial SQL migration](resources/migrations/001-initial.up.sql) installs th
 
 Enable foreign-key enforcement on each database connection before beginning a migration. Standalone deployment should run the migrator at the tenant's commit authority before serving against the upgraded schema. In an embedded deployment the host can call the same entry point. Replicas receive schema changes through synchronization. Changes to a tenant's authorization rules still go through model revisions and activation.
 
-The manifest and ledger follow [Duct's migration component](https://duct-framework.org/docs/#_sql_migrations) and [Ragtime's ordered migration model](https://github.com/weavejester/ragtime). The runner uses this project's transaction capability so one connection can commit or roll back both DDL and ledger entries. The tests exercise that contract with SQLite JDBC.
+The manifest and ledger follow [Duct's migration component](https://duct-framework.org/docs/#_sql_migrations) and [Ragtime's ordered migration model](https://github.com/weavejester/ragtime). The runner uses this project's transaction capability so one connection can commit or roll back both DDL and ledger entries. The migration tests and schema documentation use the official Turso JDBC driver and run against TursoDB.
 
 | Planned entry point | How it uses the Clojure core |
 |---|---|
@@ -73,11 +74,11 @@ The manifest and ledger follow [Duct's migration component](https://duct-framewo
 | Combined deployment | Keeps copies of one logical tenant DB in sync through Turso Cloud or `linear`. The initial design uses one commit authority per tenant and allows local checks against a synchronized snapshot. A caller requiring a just-committed revocation needs a sufficiently recent snapshot or a check at the commit authority. |
 | Future Node.js library | Shares portable logic through ClojureScript, uses the Node Turso SDK for persistence, and verifies behavior against the same fixtures as the JVM implementation. |
 
-The native Turso adapter, dedicated grant API, persistent metadata and model activation APIs, REST server, and sync are implementation work beyond this prototype. The native adapter needs an integration test for atomic receipt, history, and generation updates. The graph evaluator currently reads the in-memory snapshot. The planned persistent path uses recursive CTEs for traversals where the model permits them.
+The persistent authorization adapter, dedicated grant API, persistent metadata and model activation APIs, REST server, and sync are implementation work beyond this prototype. The persistent adapter needs an integration test for atomic receipt, history, and generation updates. The graph evaluator currently reads the in-memory snapshot. The planned persistent path uses recursive CTEs for traversals where the model permits them.
 
 ## Contributor checks
 
-Install the tools used by [CI](.github/workflows/check.yml). The ERD uses tbls 1.97.0. Run `npm ci --ignore-scripts` to install the pinned Standard Clojure Style formatter.
+Install the tools used by [CI](.github/workflows/check.yml). CI caches Maven dependencies by the dependency manifest, the pinned Souther compiler, and npm packages. The database docs use tbls 1.97.0. Run `npm ci --ignore-scripts` to install the pinned Standard Clojure Style formatter.
 
 | Task | Purpose |
 |---|---|
@@ -85,7 +86,7 @@ Install the tools used by [CI](.github/workflows/check.yml). The ERD uses tbls 1
 | `bb format` | Apply Standard Clojure Style. |
 | `bb lint` | Check clj-kondo diagnostics and Standard Clojure Style. |
 | `bb model` | Compile Souther with adequacy checks and treat warnings as build errors. |
-| `bb erd` | Apply the packaged migrations to a fresh SQLite DB and regenerate the [physical ERD](docs/erd.md). |
-| `bb check` | Run model checks, Clojure tests, lint, and the ERD drift check. |
+| `bb erd` | Apply the packaged migrations to a fresh Turso database and regenerate the [database docs](docs/db/README.md) with tbls. |
+| `bb check` | Run model checks, Clojure tests, lint, and the database docs drift check. |
 
-Commit the regenerated ERD along with schema changes. CI applies the same checks to the submitted tree.
+Commit the regenerated `docs/db` directory along with schema changes. It includes the ERD, table documentation, and schema JSON. After Turso checkpoints and closes the temporary DB, tbls reads its SQLite-compatible file in read-only mode. CI compares the whole generated directory with the submitted files.

@@ -2,9 +2,15 @@
   (:require
    [credric.policy :as policy])
   (:import
-   (credric.model.authorization AdmitSubject DirectType SubjectAdmitted SubjectSetType)))
+   (credric.model.authorization AdmitSubject DirectType SubjectAdmitted SubjectSetType)
+   (credric.model.identity Identifier)))
 
 (def ^:private admission (AdmitSubject/of))
+
+(defn valid-identifier? [value]
+  (and (string? value)
+       (let [code-points (.toArray (.codePoints ^String value))]
+         (.isOk (.decode (Identifier/decoder) (vec code-points))))))
 
 (defn- qualified-text [value]
   (when (qualified-keyword? value)

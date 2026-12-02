@@ -15,32 +15,36 @@
   nil)
 
 (defn- model-sources []
-  (sort (map str (fs/glob "model" "**.sou"))))
+  (sort (map str (fs/glob "model" "**/*.sou"))))
 
 (defn model []
   (apply shell "souther" "compile" "--adequacy" "all" "--warnings" "error"
          "-d" "target/souther" (model-sources))
   nil)
 
-(defn- schema-diagram []
-  (let [dir (fs/create-temp-dir {:prefix "credric-erd-"})]
-    (try
-      (let [database (str (fs/path dir "tenant.sqlite"))]
-        (shell "clojure" "-M:schema-db" database)
-        (let [{:keys [out]} (shell {:out :string} "tbls" "out" "--sort" "-t" "mermaid"
-                                   (str "sqlite://" database))]
-          (str "# Tenant database ERD\n\n"
-               "Generated from the SQL migrations by `bb erd`.\n\n"
-               "```mermaid\n" out "```\n")))
-      (finally (fs/delete-tree dir)))))
+(defn- documents [directory]
+  (into (sorted-map)
+        (for [file (fs/glob directory "**" {:hidden true})
+              :when (fs/regular-file? file)]
+          [(str (fs/relativize directory file)) (slurp (str file))])))
 
 (defn erd [check?]
-  (let [path "docs/erd.md"
-        generated (schema-diagram)]
-    (if check?
-      (when-not (and (fs/exists? path) (= generated (slurp path)))
-        (throw (ex-info "The ERD is out of date. Run bb erd and commit docs/erd.md." {})))
-      (spit path generated))))
+  (let [dir (fs/create-temp-dir {:prefix "credric-db-docs-"})
+        database (str (fs/path dir "tenant.db"))
+        output (fs/path dir "docs")
+        destination "docs/db"]
+    (try
+      (shell "clojure" "-M:schema-db" database)
+      (shell (if check? {:out :string} {}) "tbls" "doc" "--sort" "-t" "mermaid"
+             (str "sqlite://" database "?mode=ro") (str output))
+      (if check?
+        (when-not (and (fs/directory? destination)
+                       (= (documents output) (documents destination)))
+          (throw (ex-info "Database docs are out of date. Run bb erd and commit docs/db." {})))
+        (do
+          (when (fs/exists? destination) (fs/delete-tree destination))
+          (fs/copy-tree output destination)))
+      (finally (fs/delete-tree dir)))))
 
 (defn install-hooks []
   (let [{:keys [out]} (shell {:out :string :continue true}
