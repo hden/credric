@@ -1,7 +1,8 @@
 (ns credric.core-test
-  (:require [clojure.test :refer [deftest is testing]]
-            [credric.core :as credric]
-            [credric.memory :as memory]))
+  (:require
+   [clojure.test :refer [deftest is testing]]
+   [credric.core :as credric]
+   [credric.memory :as memory]))
 
 (def model
   {:relations {[:docs/group :docs/member] #{[:id/user nil] [:docs/group :docs/member]}
@@ -52,16 +53,16 @@
            (credric/write! tenant actor (command :put grant "already-present"))))
     (is (= :credric.error/generation-mismatch
            (:credric.error/code
-            (credric/write! tenant actor
-                            (assoc put :idempotency-key "already-present-stale" :expected-generation 0)))))
+             (credric/write! tenant actor
+                             (assoc put :idempotency-key "already-present-stale" :expected-generation 0)))))
     (is (:changed? (credric/write! tenant actor (command :delete grant "revoke"))))
     (is (= (assoc first-result :replayed? true) (credric/write! tenant actor put)))
     (is (= :credric.error/idempotency-key-reused
            (:credric.error/code (credric/write! tenant actor (assoc put :operation :delete)))))
     (is (= :credric.error/generation-mismatch
            (:credric.error/code
-            (credric/write! tenant actor
-                            (assoc put :idempotency-key "stale" :expected-generation 0)))))
+             (credric/write! tenant actor
+                             (assoc put :idempotency-key "stale" :expected-generation 0)))))
     (let [history (credric/history tenant grant)]
       (is (= [:attributes :tombstone] (mapv :kind history)))
       (is (= [aya aya] (mapv #(get-in % [:transaction :actor]) history))))))
@@ -80,10 +81,10 @@
     (testing "malformed input and model violations use Anomalies"
       (is (= :cognitect.anomalies/incorrect
              (:cognitect.anomalies/category
-              (credric/write! tenant actor {:operation :put :relationship grant}))))
+               (credric/write! tenant actor {:operation :put :relationship grant}))))
       (is (= :credric.error/relationship-not-in-model
              (:credric.error/code
-              (credric/write! tenant actor (command :put (assoc grant :relation :docs/unknown) "bad"))))))))
+               (credric/write! tenant actor (command :put (assoc grant :relation :docs/unknown) "bad"))))))))
 
 (deftest concurrent-retries-produce-one-version
   (let [tenant (memory/store model)

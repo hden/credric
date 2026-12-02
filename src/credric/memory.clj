@@ -1,6 +1,8 @@
 (ns credric.memory
-  (:require [credric.id :as id])
-  (:import [java.time Instant]))
+  (:require
+   [credric.id :as id])
+  (:import
+   (java.time Instant)))
 
 (defn store
   "An in-process reference adapter. Open one store per tenant."

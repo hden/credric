@@ -1,2 +1,4 @@
 /target/
 /.cpcache/
+/node_modules/
+/.clj-kondo/.cache/

@@ -1,19 +1,41 @@
 module credric.model.authorization exposing (
-    QualifiedName, SubjectType, DirectType, SubjectSetType,
-    SubjectAdmitted, SubjectNotAllowed, admitSubject
+    Principal, ResourceRef, RoleRef, Role, PermissionRef, Permission, Grant,
+    Subject, DirectPrincipal, PrincipalSet,
+    SubjectType, DirectType, SubjectSetType,
+    SubjectAdmitted, SubjectNotAllowed, IncompatibleResourceType,
+    admitSubject, grantRole
 )
 
-data QualifiedName = String
-    invariant String.matches("[a-zA-Z0-9][a-zA-Z0-9._-]*/[a-zA-Z0-9][a-zA-Z0-9._-]*", value)
+import credric.model.identity ( ExternalIdentity, GrantId, QualifiedName, TenantId )
 
-// A direct subject and a named set of subjects denote different things,
-// even when the object type is the same.
+data Principal = { typeName: QualifiedName, identity: ExternalIdentity }
+data ResourceRef = { typeName: QualifiedName, identity: ExternalIdentity }
+
+data Subject = DirectPrincipal | PrincipalSet
+data DirectPrincipal = { principal: Principal }
+data PrincipalSet = { principal: Principal, relation: QualifiedName }
+
 data SubjectType = DirectType | SubjectSetType
 data DirectType = { typeName: QualifiedName }
 data SubjectSetType = { typeName: QualifiedName, relation: QualifiedName }
 
-// The caller supplies the subject types declared on one relation in the
-// tenant's authorization model.
+data RoleRef = { name: QualifiedName, resourceType: QualifiedName }
+data Role = { ref: RoleRef, allowedSubjects: List<SubjectType> }
+
+// Direct relations grant the permission on this resource. Inherited relations
+// identify other resources whose permission of the same name is considered.
+data PermissionRef = { name: QualifiedName, resourceType: QualifiedName }
+data Permission = {
+    ref: PermissionRef,
+    direct: List<QualifiedName>,
+    inherited: List<QualifiedName>
+}
+
+data Grant = { id: GrantId, tenant: TenantId, resource: ResourceRef, role: RoleRef, subject: Subject }
+    invariant resource.typeName.value == role.resourceType.value
+
+// A role requires a resource of the declared type and a subject of one of the
+// declared forms. The same subject constraint also applies to non-role relations.
 behavior admitSubject : (declared: List<SubjectType>, candidate: SubjectType)
     -> SubjectAdmitted | SubjectNotAllowed
 
@@ -21,3 +43,16 @@ let admitSubject (declared, candidate) =
     if List.contains(candidate, declared)
         then SubjectAdmitted
         else SubjectNotAllowed
+
+behavior grantRole : (id: GrantId, tenant: TenantId, role: Role, resource: ResourceRef, subject: Subject)
+    -> Grant | IncompatibleResourceType | SubjectNotAllowed
+    constructs Grant, DirectType, SubjectSetType
+
+let grantRole (id, tenant, role, resource, subject) = {
+    guard resource.typeName.value == role.ref.resourceType.value else IncompatibleResourceType
+    let subjectType = match subject with
+        | DirectPrincipal { principal } -> DirectType { typeName = principal.typeName }
+        | PrincipalSet { principal, relation } -> SubjectSetType { typeName = principal.typeName, relation = relation }
+    guard List.contains(subjectType, role.allowedSubjects) else SubjectNotAllowed
+    Grant { id = id, tenant = tenant, resource = resource, role = role.ref, subject = subject }
+}

@@ -1,10 +1,12 @@
 (ns credric.migrations
-  (:require [clojure.edn :as edn]
-            [clojure.java.io :as io]
-            [clojure.string :as str])
-  (:import [java.nio.charset StandardCharsets]
-           [java.security MessageDigest]
-           [java.util HexFormat]))
+  (:require
+   [clojure.edn :as edn]
+   [clojure.java.io :as io]
+   [clojure.string :as str])
+  (:import
+   (java.nio.charset StandardCharsets)
+   (java.security MessageDigest)
+   (java.util HexFormat)))
 
 (def ^:private ledger
   "CREATE TABLE IF NOT EXISTS schema_migration (

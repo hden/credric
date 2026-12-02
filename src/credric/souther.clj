@@ -1,6 +1,8 @@
 (ns credric.souther
-  (:require [credric.policy :as policy])
-  (:import [credric.model.authorization AdmitSubject DirectType SubjectAdmitted SubjectSetType]))
+  (:require
+   [credric.policy :as policy])
+  (:import
+   (credric.model.authorization AdmitSubject DirectType SubjectAdmitted SubjectSetType)))
 
 (def ^:private admission (AdmitSubject/of))
 
@@ -11,10 +13,10 @@
 (defn- subject-type [[type-name relation]]
   (if relation
     (.getOrThrow (.decode (SubjectSetType/decoder)
-                         {"typeName" (qualified-text type-name)
-                          "relation" (qualified-text relation)}))
+                   {"typeName" (qualified-text type-name)
+                    "relation" (qualified-text relation)}))
     (.getOrThrow (.decode (DirectType/decoder)
-                         {"typeName" (qualified-text type-name)}))))
+                   {"typeName" (qualified-text type-name)}))))
 
 (defn admits-relationship?
   "Evaluate the subject constraint declared on the target relation."

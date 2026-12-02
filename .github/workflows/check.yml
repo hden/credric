@@ -1,0 +1,47 @@
+name: Check
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: DeLaGuardo/setup-clojure@13.7.0
+        with:
+          cli: 1.12.3.1577
+          bb: 1.13.230
+          clj-kondo: 2026.12.01
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: k1LoW/setup-tbls@v1.4.0
+        with:
+          version: v1.97.0
+      - name: Install Souther
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/souther-bin"
+          mkdir -p "$dir"
+          cd "$dir"
+          release=https://github.com/souther-lang/souther/releases/download/v0.5.0
+          curl --fail --silent --show-error --location "$release/souther" --output souther
+          curl --fail --silent --show-error --location "$release/SHA256SUMS" --output SHA256SUMS
+          grep '  souther$' SHA256SUMS | sha256sum --check
+          chmod +x souther
+          echo "$dir" >> "$GITHUB_PATH"
+      - run: npm ci --ignore-scripts
+      - run: bb check

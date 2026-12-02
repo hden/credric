@@ -25,3 +25,58 @@ example admitSubject
     | "a relation with no declared subject types admits no subject" :
         ([], DirectType { typeName = QualifiedName("id/user") })
         -> SubjectNotAllowed
+
+    | "a match remains valid even when another declaration follows it" :
+        ([DirectType { typeName = QualifiedName("id/user") },
+          SubjectSetType { typeName = QualifiedName("team/group"), relation = QualifiedName("team/member") },
+          DirectType { typeName = QualifiedName("id/user") }],
+         SubjectSetType { typeName = QualifiedName("team/group"), relation = QualifiedName("team/member") })
+        -> SubjectAdmitted
+
+let grantId = GrantId(credric.model.identity.Ulid("01ARZ3NDEKTSV4RRFFQ69G5FAV"))
+let tenantId = TenantId("acme")
+let userType = QualifiedName("id/user")
+let groupType = QualifiedName("team/group")
+let reportType = QualifiedName("docs/report")
+let folderType = QualifiedName("docs/folder")
+let editor = RoleRef { name = QualifiedName("docs/editor"), resourceType = reportType }
+let role = Role {
+    ref = editor,
+    allowedSubjects = [
+        DirectType { typeName = userType },
+        SubjectSetType { typeName = groupType, relation = QualifiedName("team/member") }
+    ]
+}
+let report = ResourceRef {
+    typeName = reportType,
+    identity = ExternalIdentity { authority = credric.model.identity.Authority("reports.example"), id = credric.model.identity.ExternalId("42") }
+}
+let folder = ResourceRef { ...report, typeName = folderType }
+let aya = Principal {
+    typeName = userType,
+    identity = ExternalIdentity { authority = credric.model.identity.Authority("https://identity.example/"), id = credric.model.identity.ExternalId("aya") }
+}
+let finance = Principal {
+    typeName = groupType,
+    identity = ExternalIdentity { authority = credric.model.identity.Authority("teams.example"), id = credric.model.identity.ExternalId("finance") }
+}
+let directUser = DirectPrincipal { principal = aya }
+let directGroup = DirectPrincipal { principal = finance }
+let members = PrincipalSet { principal = finance, relation = QualifiedName("team/member") }
+let managers = PrincipalSet { ...members, relation = QualifiedName("team/manager") }
+
+example grantRole
+    | "an editor role can be granted to a specific user" :
+        (grantId, tenantId, role, report, directUser)
+        -> Grant { id = grantId, tenant = tenantId, resource = report, role = editor, subject = directUser }
+    | "an editor role can be granted to the members of a group" :
+        (grantId, tenantId, role, report, members)
+        -> Grant { id = grantId, tenant = tenantId, resource = report, role = editor, subject = members }
+    | "a report editor role does not apply to a folder" :
+        (grantId, tenantId, role, folder, directUser) -> IncompatibleResourceType
+    | "a valid subject set cannot grant a role on the wrong resource type" :
+        (grantId, tenantId, role, folder, members) -> IncompatibleResourceType
+    | "the group itself is outside the grant's permitted subject types" :
+        (grantId, tenantId, role, report, directGroup) -> SubjectNotAllowed
+    | "a set with a different relation is outside the grant's permitted subject types" :
+        (grantId, tenantId, role, report, managers) -> SubjectNotAllowed

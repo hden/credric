@@ -1,5 +1,6 @@
 (ns credric.write
-  (:require [credric.domain :as domain]))
+  (:require
+   [credric.domain :as domain]))
 
 ;; API generation tokens must round-trip through JavaScript without losing precision.
 (def ^:private max-generation 9007199254740991)
@@ -23,7 +24,7 @@
        :operation (:operation input) :relationship tuple
        :expected-generation expected-generation}
       (domain/anomaly :incorrect :invalid-write
-               "A relationship, operation, caller and idempotency key are required."))))
+        "A relationship, operation, caller and idempotency key are required."))))
 
 (defn- remember [state key intent result]
   [(assoc-in state [:receipts key] {:intent intent :result result}) result])

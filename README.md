@@ -4,12 +4,13 @@ Credric is an embeddable relationship-based authorization library for multi-tena
 
 ## Try the prototype
 
-The prototype requires JDK 25, Clojure CLI, and [Souther 0.5.0](https://github.com/souther-lang/souther/releases/tag/v0.5.0). From the repository root, compile the Souther model and its examples before running the Clojure suite.
+With JDK 25, Clojure CLI, Babashka, and [Souther 0.5.0](https://github.com/souther-lang/souther/releases/tag/v0.5.0), run:
 
 ```sh
-souther compile -d target/souther model/authorization.sou model/authorization.examples.sou
-clojure -M:test
+bb test
 ```
+
+This compiles the Souther models and examples before running the Clojure suite.
 
 The prototype opens a separate in-memory store for each tenant and covers relationship writes, permission checks, and relationship history.
 
@@ -43,7 +44,8 @@ The prototype is for trusted in-process use. The host authenticates the actor an
 
 - Resources and principals are external references. The resource service owns resource existence. The identity provider owns principal identity. An OIDC user reference uses the verified issuer and subject. An external reference can participate in a relationship without a master row.
 - A grant is a relationship that binds a principal or a subject set to a resource through a declared role relation. Parent links and group membership are relationships too. Only the model's permission rules determine what a relation permits. Qualified names identify application-defined types, relations, permissions, and metadata keys.
-- The authorization domain distinguishes a direct subject from a named set of subjects, such as a group’s members. The JVM adapter constructs those domain values with generated Souther decoders and applies the declared relation constraint using [admitSubject](model/authorization.sou). Souther checks the [executable examples](model/authorization.examples.sou) at compile time. Pure Clojure evaluates permission rules over the relationship graph.
+- [Souther identity primitives](model/identity.sou) distinguish a Credric-issued ULID, a deployment's tenant ID, a namespaced model name, and an external identity scoped to its authority. [The authorization model](model/authorization.sou) composes these into principals, resource references, roles, permissions, and grants. A role describes its resource type and permitted subject forms. A grant identifies its tenant, role, resource, and direct subject or subject set.
+- The prototype calls Souther's `admitSubject` for generic relationship writes. The composed `grantRole` behavior specifies role grants and is exercised by the [Souther examples](model/authorization.examples.sou). Pure Clojure evaluates permissions over the relationship graph.
 - The write path handles the request and storage contract. It checks idempotency receipts and expected generations and decides when to append an immutable version or tombstone. A successful change advances the current-state pointer and its generation. The transaction records the actor and optional API client. A matching replay returns the recorded outcome, even after later changes. An already-satisfied write creates no version. The in-memory adapter commits the state and receipt together with CAS.
 - Credric-issued identifiers use canonical uppercase monotonic ULIDs. The prototype issues transaction IDs. The same convention applies to persistent relationship and metadata row IDs when the storage adapter issues them. External resource and principal IDs and caller-supplied idempotency keys keep their original formats. ULIDs sort by allocation within a running process. Commit order and compare-and-set use the stored transaction or generation state.
 - API failures use Cognitect Anomalies categories and qualified error codes. A successful permission check can return `{:allowed false}`.
@@ -71,4 +73,19 @@ The manifest and ledger follow [Duct's migration component](https://duct-framewo
 | Combined deployment | Keeps copies of one logical tenant DB in sync through Turso Cloud or `linear`. The initial design uses one commit authority per tenant and allows local checks against a synchronized snapshot. A caller requiring a just-committed revocation needs a sufficiently recent snapshot or a check at the commit authority. |
 | Future Node.js library | Shares portable logic through ClojureScript, uses the Node Turso SDK for persistence, and verifies behavior against the same fixtures as the JVM implementation. |
 
-The native Turso adapter, persistent metadata and model activation APIs, REST server, and sync are implementation work beyond this prototype. The native adapter needs an integration test for atomic receipt, history, and generation updates. The graph evaluator currently reads the in-memory snapshot. The planned persistent path uses recursive CTEs for traversals where the model permits them.
+The native Turso adapter, dedicated grant API, persistent metadata and model activation APIs, REST server, and sync are implementation work beyond this prototype. The native adapter needs an integration test for atomic receipt, history, and generation updates. The graph evaluator currently reads the in-memory snapshot. The planned persistent path uses recursive CTEs for traversals where the model permits them.
+
+## Contributor checks
+
+Install the tools used by [CI](.github/workflows/check.yml). The ERD uses tbls 1.97.0. Run `npm ci --ignore-scripts` to install the pinned Standard Clojure Style formatter.
+
+| Task | Purpose |
+|---|---|
+| `bb hooks` | Enable the repository's Git hooks. Pre-commit runs both linters, and pre-push runs `bb check`. |
+| `bb format` | Apply Standard Clojure Style. |
+| `bb lint` | Check clj-kondo diagnostics and Standard Clojure Style. |
+| `bb model` | Compile Souther with adequacy checks and treat warnings as build errors. |
+| `bb erd` | Apply the packaged migrations to a fresh SQLite DB and regenerate the [physical ERD](docs/erd.md). |
+| `bb check` | Run model checks, Clojure tests, lint, and the ERD drift check. |
+
+Commit the regenerated ERD along with schema changes. CI applies the same checks to the submitted tree.

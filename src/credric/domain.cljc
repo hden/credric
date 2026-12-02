@@ -1,5 +1,6 @@
 (ns credric.domain
-  (:require [clojure.string :as str]))
+  (:require
+   [clojure.string :as str]))
 
 (defn anomaly [category code message]
   {:cognitect.anomalies/category (keyword "cognitect.anomalies" (name category))

@@ -1,5 +1,6 @@
 (ns credric.id
-  (:import [com.github.f4b6a3.ulid Ulid UlidFactory]))
+  (:import
+   (com.github.f4b6a3.ulid Ulid UlidFactory)))
 
 (defn monotonic-generator
   "Return a thread-safe ULID generator with monotonic allocation order."

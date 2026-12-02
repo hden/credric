@@ -1,0 +1,40 @@
+(ns credric.sqlite
+  (:import
+   (java.sql Connection PreparedStatement ResultSetMetaData)))
+
+(defn- bind! [^PreparedStatement statement parameters]
+  (doseq [[index parameter] (map-indexed vector parameters)]
+    (.setObject statement (inc index) parameter))
+  statement)
+
+(defn execute! [^Connection connection [sql & parameters]]
+  (with-open [statement (bind! (.prepareStatement connection sql) parameters)]
+    (.execute statement)))
+
+(defn query! [^Connection connection [sql & parameters]]
+  (with-open [statement (bind! (.prepareStatement connection sql) parameters)
+              result (.executeQuery statement)]
+    (let [^ResultSetMetaData columns (.getMetaData result)]
+      (loop [rows []]
+        (if (.next result)
+          (recur (conj rows (into {}
+                              (for [index (range 1 (inc (.getColumnCount columns)))]
+                                [(keyword (.getColumnLabel columns index))
+                                 (.getObject result index)]))))
+          rows)))))
+
+(defn capabilities [connection]
+  {:with-write-transaction
+   (fn [f]
+     (execute! connection ["BEGIN IMMEDIATE"])
+     (try
+       (let [result (f {:execute! (partial execute! connection)
+                        :query! (partial query! connection)})]
+         (execute! connection ["COMMIT"])
+         result)
+       (catch Exception failure
+         (try
+           (execute! connection ["ROLLBACK"])
+           (catch Exception rollback-failure
+             (.addSuppressed failure rollback-failure)))
+         (throw failure))))})

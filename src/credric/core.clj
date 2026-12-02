@@ -1,8 +1,9 @@
 (ns credric.core
-  (:require [credric.domain :as domain]
-            [credric.policy :as policy]
-            [credric.souther :as souther]
-            [credric.write :as write]))
+  (:require
+   [credric.domain :as domain]
+   [credric.policy :as policy]
+   [credric.souther :as souther]
+   [credric.write :as write]))
 
 (defn- active-tuples [state]
   (keep (fn [[tuple head]] (when (:current-state-id head) tuple))

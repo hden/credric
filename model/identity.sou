@@ -1,0 +1,26 @@
+module credric.model.identity exposing (
+    Ulid, GrantId, TenantId, Authority, ExternalId, QualifiedName, ExternalIdentity
+)
+
+// A Credric-issued ID carries the canonical ULID encoding. Allocation belongs
+// to the host's monotonic generator.
+data Ulid = String
+    invariant String.matches("[0-7][0-9A-HJKMNP-TV-Z]{25}", value)
+
+data GrantId = Ulid
+
+// The deployment chooses the tenant key. An external identity is opaque to
+// Credric and remains scoped to the authority that issued it.
+data TenantId = String
+    invariant String.length(String.trim(value)) > 0
+
+data Authority = String
+    invariant String.length(String.trim(value)) > 0
+
+data ExternalId = String
+    invariant String.length(String.trim(value)) > 0
+
+data QualifiedName = String
+    invariant String.matches("[a-zA-Z0-9][a-zA-Z0-9._-]*/[a-zA-Z0-9][a-zA-Z0-9._-]*", value)
+
+data ExternalIdentity = { authority: Authority, id: ExternalId }

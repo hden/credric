@@ -1,7 +1,9 @@
 (ns credric.id-test
-  (:require [clojure.test :refer [deftest is]]
-            [credric.id :as id])
-  (:import [com.github.f4b6a3.ulid Ulid]))
+  (:require
+   [clojure.test :refer [deftest is]]
+   [credric.id :as id])
+  (:import
+   (com.github.f4b6a3.ulid Ulid)))
 
 (deftest ulids-increase-with-a-fixed-or-receding-clock
   (let [clock (atom 1000000)
