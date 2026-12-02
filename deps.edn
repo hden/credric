@@ -1,5 +1,6 @@
 {:paths ["src" "resources" "target/souther"]
  :deps {org.clojure/clojure {:mvn/version "1.12.3"}
+        com.github.f4b6a3/ulid-creator {:mvn/version "5.2.4"}
         org.souther-lang/souther-runtime {:mvn/version "0.5.0"}}
  :aliases {:test {:extra-paths ["test"]
                   :extra-deps {org.xerial/sqlite-jdbc {:mvn/version "3.53.4.0"}}

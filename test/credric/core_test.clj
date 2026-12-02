@@ -47,6 +47,7 @@
         put (command :put grant "grant")
         first-result (credric/write! tenant actor put)]
     (is (:changed? first-result))
+    (is (re-matches #"[0-7][0-9A-HJKMNP-TV-Z]{25}" (:transaction-id first-result)))
     (is (= {:changed? false :generation 1}
            (credric/write! tenant actor (command :put grant "already-present"))))
     (is (:changed? (credric/write! tenant actor (command :delete grant "revoke"))))

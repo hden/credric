@@ -1,6 +1,6 @@
 (ns credric.memory
-  (:import [java.time Instant]
-           [java.util UUID]))
+  (:require [credric.id :as id])
+  (:import [java.time Instant]))
 
 (defn store
   "An in-process reference adapter. Open one store per tenant."
@@ -15,4 +15,4 @@
                         result
                         (recur)))))
      :now #(str (Instant/now))
-     :new-id #(str (UUID/randomUUID))}))
+     :new-id id/new-id}))
