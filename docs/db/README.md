@@ -16,7 +16,7 @@
 | [relationship_tombstone](relationship_tombstone.md) | 5 |  | table |
 | [schema_migration](schema_migration.md) | 3 |  | table |
 | [tenant](tenant.md) | 2 |  | table |
-| [write_transaction](write_transaction.md) | 9 |  | table |
+| [transaction](transaction.md) | 9 |  | table |
 
 ## Relations
 
@@ -26,22 +26,22 @@ erDiagram
 "data_model" }o--o| "data_model_property" : "FOREIGN KEY (id, current_property_id) REFERENCES data_model_property (data_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "data_model_activation" }o--|| "data_model" : "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "data_model_activation" }o--|| "data_model_property" : "FOREIGN KEY (data_model_id, data_model_property_id) REFERENCES data_model_property (data_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"data_model_activation" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"data_model_activation" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "data_model_property" }o--|| "data_model" : "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"data_model_property" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"data_model_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "data_model_tombstone" }o--|| "data_model" : "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"data_model_tombstone" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"data_model_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "metadata" }o--o| "metadata_property" : "FOREIGN KEY (id, current_property_id, generation) REFERENCES metadata_property (metadata_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "metadata_property" }o--|| "metadata" : "FOREIGN KEY (metadata_id) REFERENCES metadata (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"metadata_property" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"metadata_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "metadata_tombstone" }o--|| "metadata" : "FOREIGN KEY (metadata_id) REFERENCES metadata (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"metadata_tombstone" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"metadata_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship" }o--|| "data_model" : "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship" }o--o| "relationship_property" : "FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_property" }o--|| "relationship" : "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"relationship_property" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_tombstone" }o--|| "relationship" : "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"relationship_tombstone" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
 "data_model" {
   TEXT created_at
@@ -77,8 +77,8 @@ erDiagram
   TEXT current_property_id FK
   INTEGER generation FK
   TEXT id PK
+  TEXT key_id
   TEXT kind
-  TEXT name
   TEXT owner_ref
   TEXT scope
   TEXT target_kind
@@ -105,12 +105,12 @@ erDiagram
   TEXT data_model_id FK
   INTEGER generation FK
   TEXT id PK
-  TEXT relation_name
+  TEXT relation_id
   TEXT subject_ref
-  TEXT subject_relation_name
-  TEXT subject_type
+  TEXT subject_relation_id
+  TEXT subject_type_id
   TEXT target_ref
-  TEXT target_type
+  TEXT target_type_id
 }
 "relationship_property" {
   TEXT created_at
@@ -135,7 +135,7 @@ erDiagram
   TEXT id PK
   INTEGER singleton
 }
-"write_transaction" {
+"transaction" {
   TEXT actor_ref
   INTEGER changed
   TEXT client_ref

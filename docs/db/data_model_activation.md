@@ -6,7 +6,7 @@
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE data_model_activation (id TEXT PRIMARY KEY NOT NULL, data_model_id TEXT NOT NULL REFERENCES data_model (id), data_model_property_id TEXT NOT NULL, generation INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (data_model_id, generation), FOREIGN KEY (data_model_id, data_model_property_id) REFERENCES data_model_property (data_model_id, id))
+CREATE TABLE data_model_activation (id TEXT PRIMARY KEY NOT NULL, data_model_id TEXT NOT NULL REFERENCES data_model (id), data_model_property_id TEXT NOT NULL, generation INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id), UNIQUE (data_model_id, generation), FOREIGN KEY (data_model_id, data_model_property_id) REFERENCES data_model_property (data_model_id, id))
 ```
 
 </details>
@@ -16,7 +16,7 @@ CREATE TABLE data_model_activation (id TEXT PRIMARY KEY NOT NULL, data_model_id 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
 | created_at | TEXT |  | false |  |  |  |
-| created_by_transaction_id | TEXT |  | false |  | [write_transaction](write_transaction.md) |  |
+| created_by_transaction_id | TEXT |  | false |  | [transaction](transaction.md) |  |
 | data_model_id | TEXT |  | false |  | [data_model](data_model.md) [data_model_property](data_model_property.md) |  |
 | data_model_property_id | TEXT |  | false |  | [data_model_property](data_model_property.md) |  |
 | generation | INTEGER |  | false |  |  |  |
@@ -27,7 +27,7 @@ CREATE TABLE data_model_activation (id TEXT PRIMARY KEY NOT NULL, data_model_id 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
 | - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (data_model_id, data_model_property_id) REFERENCES data_model_property (data_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
-| - (Foreign key ID: 1) | FOREIGN KEY | FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
+| - (Foreign key ID: 1) | FOREIGN KEY | FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | - (Foreign key ID: 2) | FOREIGN KEY | FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | sqlite_autoindex_data_model_activation_1 | PRIMARY KEY | PRIMARY KEY (id) |
 | sqlite_autoindex_data_model_activation_2 | UNIQUE | UNIQUE (data_model_id, generation) |
@@ -44,7 +44,7 @@ CREATE TABLE data_model_activation (id TEXT PRIMARY KEY NOT NULL, data_model_id 
 ```mermaid
 erDiagram
 
-"data_model_activation" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"data_model_activation" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "data_model_activation" }o--|| "data_model" : "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "data_model_activation" }o--|| "data_model_property" : "FOREIGN KEY (data_model_id, data_model_property_id) REFERENCES data_model_property (data_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
@@ -56,7 +56,7 @@ erDiagram
   INTEGER generation
   TEXT id PK
 }
-"write_transaction" {
+"transaction" {
   TEXT actor_ref
   INTEGER changed
   TEXT client_ref

@@ -12,17 +12,17 @@
        (let [code-points (.toArray (.codePoints ^String value))]
          (.isOk (.decode (Identifier/decoder) (vec code-points))))))
 
-(defn- qualified-text [value]
+(defn- qualified-id-text [value]
   (when (qualified-keyword? value)
     (str (namespace value) "/" (name value))))
 
-(defn- subject-type [[type-name relation]]
-  (if relation
+(defn- subject-type [[type-id relation-id]]
+  (if relation-id
     (.getOrThrow (.decode (SubjectSetType/decoder)
-                   {"typeName" (qualified-text type-name)
-                    "relation" (qualified-text relation)}))
+                   {"typeId" (qualified-id-text type-id)
+                    "relationId" (qualified-id-text relation-id)}))
     (.getOrThrow (.decode (DirectType/decoder)
-                   {"typeName" (qualified-text type-name)}))))
+                   {"typeId" (qualified-id-text type-id)}))))
 
 (defn admits-relationship?
   "Evaluate the subject constraint declared on the target relation."

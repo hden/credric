@@ -6,7 +6,7 @@
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL REFERENCES relationship (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (relationship_id, id, revision), UNIQUE (relationship_id, revision))
+CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL REFERENCES relationship (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id), UNIQUE (relationship_id, id, revision), UNIQUE (relationship_id, revision))
 ```
 
 </details>
@@ -16,7 +16,7 @@ CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_i
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
 | created_at | TEXT |  | false |  |  |  |
-| created_by_transaction_id | TEXT |  | false |  | [write_transaction](write_transaction.md) |  |
+| created_by_transaction_id | TEXT |  | false |  | [transaction](transaction.md) |  |
 | id | TEXT |  | false | [relationship](relationship.md) |  |  |
 | relationship_id | TEXT |  | false | [relationship](relationship.md) | [relationship](relationship.md) |  |
 | revision | INTEGER |  | false | [relationship](relationship.md) |  |  |
@@ -25,7 +25,7 @@ CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_i
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
-| - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
+| - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | - (Foreign key ID: 1) | FOREIGN KEY | FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | sqlite_autoindex_relationship_property_1 | PRIMARY KEY | PRIMARY KEY (id) |
 | sqlite_autoindex_relationship_property_2 | UNIQUE | UNIQUE (relationship_id, id, revision) |
@@ -44,7 +44,7 @@ CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_i
 ```mermaid
 erDiagram
 
-"relationship_property" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship" }o--o| "relationship_property" : "FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_property" }o--|| "relationship" : "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
@@ -55,7 +55,7 @@ erDiagram
   TEXT relationship_id FK
   INTEGER revision
 }
-"write_transaction" {
+"transaction" {
   TEXT actor_ref
   INTEGER changed
   TEXT client_ref
@@ -72,12 +72,12 @@ erDiagram
   TEXT data_model_id FK
   INTEGER generation FK
   TEXT id PK
-  TEXT relation_name
+  TEXT relation_id
   TEXT subject_ref
-  TEXT subject_relation_name
-  TEXT subject_type
+  TEXT subject_relation_id
+  TEXT subject_type_id
   TEXT target_ref
-  TEXT target_type
+  TEXT target_type_id
 }
 ```
 

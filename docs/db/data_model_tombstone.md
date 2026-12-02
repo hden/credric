@@ -6,7 +6,7 @@
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE data_model_tombstone (id TEXT PRIMARY KEY NOT NULL, data_model_id TEXT NOT NULL REFERENCES data_model (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (data_model_id, revision))
+CREATE TABLE data_model_tombstone (id TEXT PRIMARY KEY NOT NULL, data_model_id TEXT NOT NULL REFERENCES data_model (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id), UNIQUE (data_model_id, revision))
 ```
 
 </details>
@@ -16,7 +16,7 @@ CREATE TABLE data_model_tombstone (id TEXT PRIMARY KEY NOT NULL, data_model_id T
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
 | created_at | TEXT |  | false |  |  |  |
-| created_by_transaction_id | TEXT |  | false |  | [write_transaction](write_transaction.md) |  |
+| created_by_transaction_id | TEXT |  | false |  | [transaction](transaction.md) |  |
 | data_model_id | TEXT |  | false |  | [data_model](data_model.md) |  |
 | id | TEXT |  | false |  |  |  |
 | revision | INTEGER |  | false |  |  |  |
@@ -25,7 +25,7 @@ CREATE TABLE data_model_tombstone (id TEXT PRIMARY KEY NOT NULL, data_model_id T
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
-| - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
+| - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | - (Foreign key ID: 1) | FOREIGN KEY | FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | sqlite_autoindex_data_model_tombstone_1 | PRIMARY KEY | PRIMARY KEY (id) |
 | sqlite_autoindex_data_model_tombstone_2 | UNIQUE | UNIQUE (data_model_id, revision) |
@@ -42,7 +42,7 @@ CREATE TABLE data_model_tombstone (id TEXT PRIMARY KEY NOT NULL, data_model_id T
 ```mermaid
 erDiagram
 
-"data_model_tombstone" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"data_model_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "data_model_tombstone" }o--|| "data_model" : "FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
 "data_model_tombstone" {
@@ -52,7 +52,7 @@ erDiagram
   TEXT id PK
   INTEGER revision
 }
-"write_transaction" {
+"transaction" {
   TEXT actor_ref
   INTEGER changed
   TEXT client_ref

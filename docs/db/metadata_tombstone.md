@@ -6,7 +6,7 @@
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE metadata_tombstone (id TEXT PRIMARY KEY NOT NULL, metadata_id TEXT NOT NULL REFERENCES metadata (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (metadata_id, revision))
+CREATE TABLE metadata_tombstone (id TEXT PRIMARY KEY NOT NULL, metadata_id TEXT NOT NULL REFERENCES metadata (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id), UNIQUE (metadata_id, revision))
 ```
 
 </details>
@@ -16,7 +16,7 @@ CREATE TABLE metadata_tombstone (id TEXT PRIMARY KEY NOT NULL, metadata_id TEXT 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
 | created_at | TEXT |  | false |  |  |  |
-| created_by_transaction_id | TEXT |  | false |  | [write_transaction](write_transaction.md) |  |
+| created_by_transaction_id | TEXT |  | false |  | [transaction](transaction.md) |  |
 | id | TEXT |  | false |  |  |  |
 | metadata_id | TEXT |  | false |  | [metadata](metadata.md) |  |
 | revision | INTEGER |  | false |  |  |  |
@@ -25,7 +25,7 @@ CREATE TABLE metadata_tombstone (id TEXT PRIMARY KEY NOT NULL, metadata_id TEXT 
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
-| - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
+| - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | - (Foreign key ID: 1) | FOREIGN KEY | FOREIGN KEY (metadata_id) REFERENCES metadata (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | sqlite_autoindex_metadata_tombstone_1 | PRIMARY KEY | PRIMARY KEY (id) |
 | sqlite_autoindex_metadata_tombstone_2 | UNIQUE | UNIQUE (metadata_id, revision) |
@@ -42,7 +42,7 @@ CREATE TABLE metadata_tombstone (id TEXT PRIMARY KEY NOT NULL, metadata_id TEXT 
 ```mermaid
 erDiagram
 
-"metadata_tombstone" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"metadata_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "metadata_tombstone" }o--|| "metadata" : "FOREIGN KEY (metadata_id) REFERENCES metadata (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
 "metadata_tombstone" {
@@ -52,7 +52,7 @@ erDiagram
   TEXT metadata_id FK
   INTEGER revision
 }
-"write_transaction" {
+"transaction" {
   TEXT actor_ref
   INTEGER changed
   TEXT client_ref
@@ -68,8 +68,8 @@ erDiagram
   TEXT current_property_id FK
   INTEGER generation FK
   TEXT id PK
+  TEXT key_id
   TEXT kind
-  TEXT name
   TEXT owner_ref
   TEXT scope
   TEXT target_kind

@@ -2,72 +2,88 @@ examples for credric.model.authorization
 
 example admitSubject
     | "a relation can accept a user directly" :
-        ([DirectType { typeName = QualifiedName("id/user") }],
-         DirectType { typeName = QualifiedName("id/user") })
+        ([DirectType { typeId = QualifiedId("id/user") }],
+         DirectType { typeId = QualifiedId("id/user") })
         -> SubjectAdmitted
     | "a relation can accept a group's members" :
-        ([DirectType { typeName = QualifiedName("id/user") },
-          SubjectSetType { typeName = QualifiedName("team/group"), relation = QualifiedName("team/member") }],
-         SubjectSetType { typeName = QualifiedName("team/group"), relation = QualifiedName("team/member") })
+        ([DirectType { typeId = QualifiedId("id/user") },
+          SubjectSetType { typeId = QualifiedId("team/group"), relationId = QualifiedId("team/member") }],
+         SubjectSetType { typeId = QualifiedId("team/group"), relationId = QualifiedId("team/member") })
         -> SubjectAdmitted
     | "a group itself is distinct from its members" :
-        ([SubjectSetType { typeName = QualifiedName("team/group"), relation = QualifiedName("team/member") }],
-         DirectType { typeName = QualifiedName("team/group") })
+        ([SubjectSetType { typeId = QualifiedId("team/group"), relationId = QualifiedId("team/member") }],
+         DirectType { typeId = QualifiedId("team/group") })
         -> SubjectNotAllowed
     | "a group's managers are distinct from its members" :
-        ([SubjectSetType { typeName = QualifiedName("team/group"), relation = QualifiedName("team/member") }],
-         SubjectSetType { typeName = QualifiedName("team/group"), relation = QualifiedName("team/manager") })
+        ([SubjectSetType { typeId = QualifiedId("team/group"), relationId = QualifiedId("team/member") }],
+         SubjectSetType { typeId = QualifiedId("team/group"), relationId = QualifiedId("team/manager") })
         -> SubjectNotAllowed
     | "a matching localname in a different namespace is a different subject type" :
-        ([DirectType { typeName = QualifiedName("id/user") }],
-         DirectType { typeName = QualifiedName("other/user") })
+        ([DirectType { typeId = QualifiedId("id/user") }],
+         DirectType { typeId = QualifiedId("other/user") })
         -> SubjectNotAllowed
     | "a relation with no declared subject types admits no subject" :
-        ([], DirectType { typeName = QualifiedName("id/user") })
+        ([], DirectType { typeId = QualifiedId("id/user") })
         -> SubjectNotAllowed
 
     | "a match remains valid even when another declaration follows it" :
-        ([DirectType { typeName = QualifiedName("id/user") },
-          SubjectSetType { typeName = QualifiedName("team/group"), relation = QualifiedName("team/member") },
-          DirectType { typeName = QualifiedName("id/user") }],
-         SubjectSetType { typeName = QualifiedName("team/group"), relation = QualifiedName("team/member") })
+        ([DirectType { typeId = QualifiedId("id/user") },
+          SubjectSetType { typeId = QualifiedId("team/group"), relationId = QualifiedId("team/member") },
+          DirectType { typeId = QualifiedId("id/user") }],
+         SubjectSetType { typeId = QualifiedId("team/group"), relationId = QualifiedId("team/member") })
         -> SubjectAdmitted
 
 let grantId = GrantId(credric.model.identity.Ulid("01ARZ3NDEKTSV4RRFFQ69G5FAV"))
 let tenantId = TenantId(credric.model.identity.Identifier(String.codePoints("acme")))
-let userType = QualifiedName("id/user")
-let groupType = QualifiedName("team/group")
-let reportType = QualifiedName("docs/report")
-let folderType = QualifiedName("docs/folder")
-let editor = RoleRef { name = QualifiedName("docs/editor"), resourceType = reportType }
+let userType = QualifiedId("id/user")
+let groupType = QualifiedId("team/group")
+let reportType = QualifiedId("docs/report")
+let folderType = QualifiedId("docs/folder")
+let editor = RoleRef { id = QualifiedId("docs/editor"), resourceTypeId = reportType }
 let role = Role {
     ref = editor,
+    displayName = None,
+    aliases = Set.empty,
     allowedSubjects = [
-        DirectType { typeName = userType },
-        SubjectSetType { typeName = groupType, relation = QualifiedName("team/member") }
+        DirectType { typeId = userType },
+        SubjectSetType { typeId = groupType, relationId = QualifiedId("team/member") }
     ]
 }
-let report = ResourceRef {
-    typeName = reportType,
-    identity = ExternalIdentity { authority = credric.model.identity.Authority(credric.model.identity.Identifier(String.codePoints("reports.example"))), id = credric.model.identity.ExternalId(credric.model.identity.Identifier(String.codePoints("42"))) }
+let namedRole = Role {
+    ...role,
+    displayName = DisplayName("月次レポートの編集者 / Editor"),
+    aliases = Set.fromList([
+        Alias(ExternalRef {
+            authority = credric.model.identity.Authority(credric.model.identity.Identifier(String.codePoints("legacy-access.example"))),
+            id = credric.model.identity.ExternalId(credric.model.identity.Identifier(String.codePoints("report-editor")))
+        }),
+        Alias(ExternalRef {
+            authority = credric.model.identity.Authority(credric.model.identity.Identifier(String.codePoints("directory.example"))),
+            id = credric.model.identity.ExternalId(credric.model.identity.Identifier(String.codePoints("ROLE-31")))
+        })
+    ])
 }
-let folder = ResourceRef { ...report, typeName = folderType }
+let report = ResourceRef {
+    typeId = reportType,
+    ref = ExternalRef { authority = credric.model.identity.Authority(credric.model.identity.Identifier(String.codePoints("reports.example"))), id = credric.model.identity.ExternalId(credric.model.identity.Identifier(String.codePoints("42"))) }
+}
+let folder = ResourceRef { ...report, typeId = folderType }
 let aya = Principal {
-    typeName = userType,
-    identity = ExternalIdentity { authority = credric.model.identity.Authority(credric.model.identity.Identifier(String.codePoints("https://identity.example/"))), id = credric.model.identity.ExternalId(credric.model.identity.Identifier(String.codePoints("aya"))) }
+    typeId = userType,
+    ref = ExternalRef { authority = credric.model.identity.Authority(credric.model.identity.Identifier(String.codePoints("https://identity.example/"))), id = credric.model.identity.ExternalId(credric.model.identity.Identifier(String.codePoints("aya"))) }
 }
 let finance = Principal {
-    typeName = groupType,
-    identity = ExternalIdentity { authority = credric.model.identity.Authority(credric.model.identity.Identifier(String.codePoints("teams.example"))), id = credric.model.identity.ExternalId(credric.model.identity.Identifier(String.codePoints("finance"))) }
+    typeId = groupType,
+    ref = ExternalRef { authority = credric.model.identity.Authority(credric.model.identity.Identifier(String.codePoints("teams.example"))), id = credric.model.identity.ExternalId(credric.model.identity.Identifier(String.codePoints("finance"))) }
 }
 let directUser = DirectPrincipal { principal = aya }
 let directGroup = DirectPrincipal { principal = finance }
-let members = PrincipalSet { principal = finance, relation = QualifiedName("team/member") }
-let managers = PrincipalSet { ...members, relation = QualifiedName("team/manager") }
+let members = PrincipalSet { principal = finance, relationId = QualifiedId("team/member") }
+let managers = PrincipalSet { ...members, relationId = QualifiedId("team/manager") }
 
 example grantRole
-    | "an editor role can be granted to a specific user" :
-        (grantId, tenantId, role, report, directUser)
+    | "a role with a display name and two aliases grants by its primary ID" :
+        (grantId, tenantId, namedRole, report, directUser)
         -> Grant { id = grantId, tenant = tenantId, resource = report, role = editor, subject = directUser }
     | "an editor role can be granted to the members of a group" :
         (grantId, tenantId, role, report, members)

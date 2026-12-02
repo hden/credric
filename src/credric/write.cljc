@@ -32,8 +32,8 @@
 
 (defn- accept [state key transaction]
   [(-> state
-       (assoc-in [:write-transaction-ids key] (:id transaction))
-       (assoc-in [:write-transactions (:id transaction)] transaction))
+       (assoc-in [:transaction-ids key] (:id transaction))
+       (assoc-in [:transactions (:id transaction)] transaction))
    (write-result transaction)])
 
 (defn- append-version
@@ -53,8 +53,8 @@
                 expected-generation]} command
         request-key [actor client idempotency-key]
         intent (select-keys command [:operation :relationship :expected-generation])
-        prior-id (get-in state [:write-transaction-ids request-key])
-        prior (get-in state [:write-transactions prior-id])
+        prior-id (get-in state [:transaction-ids request-key])
+        prior (get-in state [:transactions prior-id])
         transaction {:id transaction-id :recorded-at recorded-at
                      :actor actor :client client :idempotency-key idempotency-key
                      :intent intent}

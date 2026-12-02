@@ -35,7 +35,7 @@
   (if-let [tuple (domain/parse-relationship souther/valid-identifier? input)]
     (let [state (read-state)]
       (mapv (fn [version]
-              (let [transaction (get-in state [:write-transactions (:transaction-id version)])]
+              (let [transaction (get-in state [:transactions (:transaction-id version)])]
                 (assoc version :transaction (select-keys transaction [:id :recorded-at :actor :client]))))
             (get-in state [:history tuple])))
     (domain/anomaly :incorrect :invalid-relationship "Invalid relationship reference.")))

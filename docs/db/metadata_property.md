@@ -6,7 +6,7 @@
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE metadata_property (id TEXT PRIMARY KEY NOT NULL, metadata_id TEXT NOT NULL REFERENCES metadata (id), revision INTEGER NOT NULL, value_json TEXT NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (metadata_id, id, revision), UNIQUE (metadata_id, revision))
+CREATE TABLE metadata_property (id TEXT PRIMARY KEY NOT NULL, metadata_id TEXT NOT NULL REFERENCES metadata (id), revision INTEGER NOT NULL, value_json TEXT NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id), UNIQUE (metadata_id, id, revision), UNIQUE (metadata_id, revision))
 ```
 
 </details>
@@ -16,7 +16,7 @@ CREATE TABLE metadata_property (id TEXT PRIMARY KEY NOT NULL, metadata_id TEXT N
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
 | created_at | TEXT |  | false |  |  |  |
-| created_by_transaction_id | TEXT |  | false |  | [write_transaction](write_transaction.md) |  |
+| created_by_transaction_id | TEXT |  | false |  | [transaction](transaction.md) |  |
 | id | TEXT |  | false | [metadata](metadata.md) |  |  |
 | metadata_id | TEXT |  | false | [metadata](metadata.md) | [metadata](metadata.md) |  |
 | revision | INTEGER |  | false | [metadata](metadata.md) |  |  |
@@ -26,7 +26,7 @@ CREATE TABLE metadata_property (id TEXT PRIMARY KEY NOT NULL, metadata_id TEXT N
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
-| - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
+| - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | - (Foreign key ID: 1) | FOREIGN KEY | FOREIGN KEY (metadata_id) REFERENCES metadata (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | sqlite_autoindex_metadata_property_1 | PRIMARY KEY | PRIMARY KEY (id) |
 | sqlite_autoindex_metadata_property_2 | UNIQUE | UNIQUE (metadata_id, id, revision) |
@@ -45,7 +45,7 @@ CREATE TABLE metadata_property (id TEXT PRIMARY KEY NOT NULL, metadata_id TEXT N
 ```mermaid
 erDiagram
 
-"metadata_property" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"metadata_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "metadata" }o--o| "metadata_property" : "FOREIGN KEY (id, current_property_id, generation) REFERENCES metadata_property (metadata_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "metadata_property" }o--|| "metadata" : "FOREIGN KEY (metadata_id) REFERENCES metadata (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
@@ -57,7 +57,7 @@ erDiagram
   INTEGER revision
   TEXT value_json
 }
-"write_transaction" {
+"transaction" {
   TEXT actor_ref
   INTEGER changed
   TEXT client_ref
@@ -73,8 +73,8 @@ erDiagram
   TEXT current_property_id FK
   INTEGER generation FK
   TEXT id PK
+  TEXT key_id
   TEXT kind
-  TEXT name
   TEXT owner_ref
   TEXT scope
   TEXT target_kind

@@ -3,7 +3,8 @@
    [clojure.java.io :as io]
    [clojure.test :refer [deftest is testing]]
    [credric.migrations :as migrations]
-   [credric.turso :as turso])
+   [credric.turso :as turso]
+   [honey.sql :as sql])
   (:import
    (java.nio.file Files)
    (java.nio.file.attribute FileAttribute)
@@ -24,9 +25,9 @@
                   second-tenant (turso/connect (file "second.db"))]
         (doseq [connection [first-tenant second-tenant]]
           (let [database (turso/capabilities connection)]
-            (is (= ["001-initial" "002-atomic-records"] (migrations/migrate! database)))
+            (is (= ["001-initial" "002-atomic-records" "003-identifier-vocabulary"] (migrations/migrate! database)))
             (is (= [] (migrations/migrate! database)))
-            (is (= [{:id "001-initial"} {:id "002-atomic-records"}]
+            (is (= [{:id "001-initial"} {:id "002-atomic-records"} {:id "003-identifier-vocabulary"}]
                    (turso/query! connection ["SELECT id FROM schema_migration"])))
             (is (= [{:name "relationship"}]
                    (turso/query! connection ["SELECT name FROM sqlite_schema WHERE name = 'relationship'"])))
@@ -56,16 +57,16 @@
           (migrations/migrate! database initial)
           (is (thrown? SQLException
                        (migrations/migrate! database
-                                            (conj initial {:id "003-broken"
+                                            (conj initial {:id "004-broken"
                                                            :sql (str "CREATE TABLE probe (id INTEGER);\n"
                                                                      "--;;\n"
                                                                      "INSERT INTO missing VALUES(1);")}))))
           (is (empty? (turso/query! connection ["SELECT name FROM sqlite_schema WHERE name = 'probe'"])))
-          (is (= [{:id "001-initial"} {:id "002-atomic-records"}]
+          (is (= [{:id "001-initial"} {:id "002-atomic-records"} {:id "003-identifier-vocabulary"}]
                  (turso/query! connection ["SELECT id FROM schema_migration"])))
-          (is (= ["003-broken"]
+          (is (= ["004-broken"]
                  (migrations/migrate! database
-                                      (conj initial {:id "003-broken" :sql "CREATE TABLE probe (id INTEGER);"})))))))))
+                                      (conj initial {:id "004-broken" :sql "CREATE TABLE probe (id INTEGER);"})))))))))
 
 (deftest atomic-records-upgrade-preserves-existing-write-history
   (with-tenant-files
@@ -91,7 +92,7 @@
                        "UPDATE metadata_entry SET generation=1, current_generation=1"
                        "INSERT INTO idempotency_receipt (actor_ref, idempotency_key, intent_json, outcome_json, transaction_id, expires_at) VALUES ('aya', 'applied', '{}', '{\"generation\":1}', 'apply', '2026-02-01'), ('aya', 'no-op', '{}', '{\"generation\":2}', NULL, '2026-02-01')"]]
             (execute! [sql]))
-          (is (= ["002-atomic-records"] (migrations/migrate! database)))
+          (is (= ["002-atomic-records" "003-identifier-vocabulary"] (migrations/migrate! database)))
           (is (= [{:id "acme"}] (query! ["SELECT id FROM tenant"])))
           (is (= [{:definition_json "{}" :created_by_transaction_id "apply"}]
                  (query! ["SELECT p.definition_json, p.created_by_transaction_id FROM data_model d JOIN data_model_property p ON p.id = d.current_property_id"])))
@@ -102,10 +103,17 @@
           (is (= [{:value_json "\"red\""}]
                  (query! ["SELECT p.value_json FROM metadata m JOIN metadata_property p ON p.id = m.current_property_id"])))
           (is (= [{:id "apply" :changed 1 :generation 1}]
-                 (query! ["SELECT id, changed, generation FROM write_transaction WHERE idempotency_key = 'applied'"])))
+                 (query! (sql/format {:select [:id :changed :generation]
+                                      :from [:transaction]
+                                      :where [:= :idempotency_key "applied"]}
+                                     {:quoted true}))))
           (is (= [{:changed 0 :generation 2 :created_at nil}]
-                 (query! ["SELECT changed, generation, created_at FROM write_transaction WHERE idempotency_key = 'no-op'"])))
+                 (query! ["SELECT changed, generation, created_at FROM \"transaction\" WHERE idempotency_key = ?" "no-op"])))
           (is (thrown? SQLException
                        (execute! ["UPDATE relationship SET generation = 1, current_property_id = (SELECT current_property_id FROM relationship WHERE id = 'active') WHERE id = 'revoked'"])))
-          (is (empty? (query! ["SELECT name FROM sqlite_schema WHERE name LIKE 'legacy_%' OR name = 'idempotency_receipt'"])))
+          (is (= [{:target_type_id "docs/report" :relation_id "docs/editor"
+                   :subject_type_id "identity/user" :subject_relation_id ""}]
+                 (query! ["SELECT target_type_id, relation_id, subject_type_id, subject_relation_id FROM relationship WHERE id = 'active'"])))
+          (is (= [{:key_id "docs/color"}] (query! ["SELECT key_id FROM metadata WHERE id = 'label'"])))
+          (is (empty? (query! ["SELECT name FROM sqlite_schema WHERE name LIKE 'legacy_%' OR name IN ('idempotency_receipt', 'write_transaction')"])))
           (is (empty? (query! ["PRAGMA foreign_key_check"]))))))))

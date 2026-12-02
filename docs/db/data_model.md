@@ -79,12 +79,12 @@ erDiagram
   TEXT data_model_id FK
   INTEGER generation FK
   TEXT id PK
-  TEXT relation_name
+  TEXT relation_id
   TEXT subject_ref
-  TEXT subject_relation_name
-  TEXT subject_type
+  TEXT subject_relation_id
+  TEXT subject_type_id
   TEXT target_ref
-  TEXT target_type
+  TEXT target_type_id
 }
 ```
 

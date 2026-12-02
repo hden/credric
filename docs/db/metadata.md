@@ -6,7 +6,7 @@
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE metadata (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, target_kind TEXT NOT NULL, target_ref TEXT NOT NULL, scope TEXT NOT NULL CHECK (scope IN ('system', 'user', 'app')), owner_ref TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('label', 'attribute')), name TEXT NOT NULL, CHECK (scope <> 'system' OR owner_ref = 'system'), UNIQUE (target_kind, target_ref, scope, owner_ref, kind, name), FOREIGN KEY (id, current_property_id, generation) REFERENCES metadata_property (metadata_id, id, revision))
+CREATE TABLE metadata (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, target_kind TEXT NOT NULL, target_ref TEXT NOT NULL, scope TEXT NOT NULL CHECK (scope IN ('system', 'user', 'app')), owner_ref TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('label', 'attribute')), key_id TEXT NOT NULL, CHECK (scope != 'system' OR owner_ref = 'system'), UNIQUE (target_kind, target_ref, scope, owner_ref, kind, key_id), FOREIGN KEY (id, current_property_id, generation) REFERENCES metadata_property (metadata_id, id, revision))
 ```
 
 </details>
@@ -19,8 +19,8 @@ CREATE TABLE metadata (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation
 | current_property_id | TEXT |  | true |  | [metadata_property](metadata_property.md) |  |
 | generation | INTEGER | 0 | false |  | [metadata_property](metadata_property.md) |  |
 | id | TEXT |  | false | [metadata_property](metadata_property.md) [metadata_tombstone](metadata_tombstone.md) | [metadata_property](metadata_property.md) |  |
+| key_id | TEXT |  | false |  |  |  |
 | kind | TEXT |  | false |  |  |  |
-| name | TEXT |  | false |  |  |  |
 | owner_ref | TEXT |  | false |  |  |  |
 | scope | TEXT |  | false |  |  |  |
 | target_kind | TEXT |  | false |  |  |  |
@@ -32,18 +32,18 @@ CREATE TABLE metadata (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation
 | ---- | ---- | ---------- |
 | - | CHECK | CHECK (scope IN ('system', 'user', 'app')) |
 | - | CHECK | CHECK (kind IN ('label', 'attribute')) |
-| - | CHECK | CHECK (scope <> 'system' OR owner_ref = 'system') |
+| - | CHECK | CHECK (scope != 'system' OR owner_ref = 'system') |
 | - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (id, current_property_id, generation) REFERENCES metadata_property (metadata_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | sqlite_autoindex_metadata_1 | PRIMARY KEY | PRIMARY KEY (id) |
-| sqlite_autoindex_metadata_2 | UNIQUE | UNIQUE (target_kind, target_ref, scope, owner_ref, kind, name) |
+| sqlite_autoindex_metadata_2 | UNIQUE | UNIQUE (target_kind, target_ref, scope, owner_ref, kind, key_id) |
 
 ## Indexes
 
 | Name | Definition |
 | ---- | ---------- |
-| metadata_current_by_label | CREATE INDEX metadata_current_by_label ON metadata (target_kind, scope, owner_ref, name) WHERE current_property_id IS NOT NULL AND kind = 'label' |
+| metadata_current_by_label | CREATE INDEX metadata_current_by_label ON metadata (target_kind, scope, owner_ref, key_id) WHERE current_property_id IS NOT NULL AND kind = 'label' |
 | sqlite_autoindex_metadata_1 | PRIMARY KEY (id) |
-| sqlite_autoindex_metadata_2 | UNIQUE (target_kind, target_ref, scope, owner_ref, kind, name) |
+| sqlite_autoindex_metadata_2 | UNIQUE (target_kind, target_ref, scope, owner_ref, kind, key_id) |
 
 ## Relations
 
@@ -59,8 +59,8 @@ erDiagram
   TEXT current_property_id FK
   INTEGER generation FK
   TEXT id PK
+  TEXT key_id
   TEXT kind
-  TEXT name
   TEXT owner_ref
   TEXT scope
   TEXT target_kind

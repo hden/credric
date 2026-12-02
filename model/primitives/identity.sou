@@ -1,5 +1,5 @@
 module credric.model.identity exposing (
-    Ulid, GrantId, Identifier, TenantId, Authority, ExternalId, QualifiedName, ExternalIdentity
+    Ulid, GrantId, Identifier, TenantId, Authority, ExternalId, QualifiedId, ExternalRef, DisplayName, Alias
 )
 
 // A Credric-issued ID carries the canonical ULID encoding. Allocation belongs
@@ -37,7 +37,13 @@ data TenantId = Identifier
 data Authority = Identifier
 data ExternalId = Identifier
 
-data QualifiedName = String
+// Human-readable labels are independent of machine identity.
+data DisplayName = String
+
+data QualifiedId = String
     invariant String.matches("[a-zA-Z0-9][a-zA-Z0-9._-]*/[a-zA-Z0-9][a-zA-Z0-9._-]*", value)
 
-data ExternalIdentity = { authority: Authority, id: ExternalId }
+data ExternalRef = { authority: Authority, id: ExternalId }
+
+// An alternate identifier recorded on an entity.
+data Alias = ExternalRef

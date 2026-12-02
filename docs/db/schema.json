@@ -138,9 +138,9 @@
         {
           "name": "- (Foreign key ID: 1)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
           "table": "data_model_activation",
-          "referenced_table": "write_transaction",
+          "referenced_table": "transaction",
           "columns": [
             "created_by_transaction_id"
           ],
@@ -181,7 +181,7 @@
           ]
         }
       ],
-      "def": "CREATE TABLE data_model_activation (id TEXT PRIMARY KEY NOT NULL, data_model_id TEXT NOT NULL REFERENCES data_model (id), data_model_property_id TEXT NOT NULL, generation INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (data_model_id, generation), FOREIGN KEY (data_model_id, data_model_property_id) REFERENCES data_model_property (data_model_id, id))"
+      "def": "CREATE TABLE data_model_activation (id TEXT PRIMARY KEY NOT NULL, data_model_id TEXT NOT NULL REFERENCES data_model (id), data_model_property_id TEXT NOT NULL, generation INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (data_model_id, generation), FOREIGN KEY (data_model_id, data_model_property_id) REFERENCES data_model_property (data_model_id, id))"
     },
     {
       "name": "data_model_property",
@@ -250,9 +250,9 @@
         {
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
           "table": "data_model_property",
-          "referenced_table": "write_transaction",
+          "referenced_table": "transaction",
           "columns": [
             "created_by_transaction_id"
           ],
@@ -303,7 +303,7 @@
           ]
         }
       ],
-      "def": "CREATE TABLE data_model_property (id TEXT PRIMARY KEY NOT NULL, data_model_id TEXT NOT NULL REFERENCES data_model (id), revision INTEGER NOT NULL, definition_json TEXT NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (data_model_id, id), UNIQUE (data_model_id, revision))"
+      "def": "CREATE TABLE data_model_property (id TEXT PRIMARY KEY NOT NULL, data_model_id TEXT NOT NULL REFERENCES data_model (id), revision INTEGER NOT NULL, definition_json TEXT NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (data_model_id, id), UNIQUE (data_model_id, revision))"
     },
     {
       "name": "data_model_tombstone",
@@ -358,9 +358,9 @@
         {
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
           "table": "data_model_tombstone",
-          "referenced_table": "write_transaction",
+          "referenced_table": "transaction",
           "columns": [
             "created_by_transaction_id"
           ],
@@ -401,7 +401,7 @@
           ]
         }
       ],
-      "def": "CREATE TABLE data_model_tombstone (id TEXT PRIMARY KEY NOT NULL, data_model_id TEXT NOT NULL REFERENCES data_model (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (data_model_id, revision))"
+      "def": "CREATE TABLE data_model_tombstone (id TEXT PRIMARY KEY NOT NULL, data_model_id TEXT NOT NULL REFERENCES data_model (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (data_model_id, revision))"
     },
     {
       "name": "metadata",
@@ -429,12 +429,12 @@
           "nullable": false
         },
         {
-          "name": "kind",
+          "name": "key_id",
           "type": "TEXT",
           "nullable": false
         },
         {
-          "name": "name",
+          "name": "kind",
           "type": "TEXT",
           "nullable": false
         },
@@ -462,13 +462,13 @@
       "indexes": [
         {
           "name": "metadata_current_by_label",
-          "def": "CREATE INDEX metadata_current_by_label ON metadata (target_kind, scope, owner_ref, name) WHERE current_property_id IS NOT NULL AND kind = 'label'",
+          "def": "CREATE INDEX metadata_current_by_label ON metadata (target_kind, scope, owner_ref, key_id) WHERE current_property_id IS NOT NULL AND kind = 'label'",
           "table": "metadata",
           "columns": [
             "target_kind",
             "scope",
             "owner_ref",
-            "name"
+            "key_id"
           ]
         },
         {
@@ -481,7 +481,7 @@
         },
         {
           "name": "sqlite_autoindex_metadata_2",
-          "def": "UNIQUE (target_kind, target_ref, scope, owner_ref, kind, name)",
+          "def": "UNIQUE (target_kind, target_ref, scope, owner_ref, kind, key_id)",
           "table": "metadata",
           "columns": [
             "target_kind",
@@ -489,7 +489,7 @@
             "scope",
             "owner_ref",
             "kind",
-            "name"
+            "key_id"
           ]
         }
       ],
@@ -515,7 +515,7 @@
         {
           "name": "-",
           "type": "CHECK",
-          "def": "CHECK (scope \u003c\u003e 'system' OR owner_ref = 'system')",
+          "def": "CHECK (scope != 'system' OR owner_ref = 'system')",
           "table": "metadata",
           "columns": [
             "scope",
@@ -551,7 +551,7 @@
         {
           "name": "sqlite_autoindex_metadata_2",
           "type": "UNIQUE",
-          "def": "UNIQUE (target_kind, target_ref, scope, owner_ref, kind, name)",
+          "def": "UNIQUE (target_kind, target_ref, scope, owner_ref, kind, key_id)",
           "table": "metadata",
           "columns": [
             "target_kind",
@@ -559,11 +559,11 @@
             "scope",
             "owner_ref",
             "kind",
-            "name"
+            "key_id"
           ]
         }
       ],
-      "def": "CREATE TABLE metadata (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, target_kind TEXT NOT NULL, target_ref TEXT NOT NULL, scope TEXT NOT NULL CHECK (scope IN ('system', 'user', 'app')), owner_ref TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('label', 'attribute')), name TEXT NOT NULL, CHECK (scope \u003c\u003e 'system' OR owner_ref = 'system'), UNIQUE (target_kind, target_ref, scope, owner_ref, kind, name), FOREIGN KEY (id, current_property_id, generation) REFERENCES metadata_property (metadata_id, id, revision))"
+      "def": "CREATE TABLE metadata (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, target_kind TEXT NOT NULL, target_ref TEXT NOT NULL, scope TEXT NOT NULL CHECK (scope IN ('system', 'user', 'app')), owner_ref TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('label', 'attribute')), key_id TEXT NOT NULL, CHECK (scope != 'system' OR owner_ref = 'system'), UNIQUE (target_kind, target_ref, scope, owner_ref, kind, key_id), FOREIGN KEY (id, current_property_id, generation) REFERENCES metadata_property (metadata_id, id, revision))"
     },
     {
       "name": "metadata_property",
@@ -633,9 +633,9 @@
         {
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
           "table": "metadata_property",
-          "referenced_table": "write_transaction",
+          "referenced_table": "transaction",
           "columns": [
             "created_by_transaction_id"
           ],
@@ -687,7 +687,7 @@
           ]
         }
       ],
-      "def": "CREATE TABLE metadata_property (id TEXT PRIMARY KEY NOT NULL, metadata_id TEXT NOT NULL REFERENCES metadata (id), revision INTEGER NOT NULL, value_json TEXT NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (metadata_id, id, revision), UNIQUE (metadata_id, revision))"
+      "def": "CREATE TABLE metadata_property (id TEXT PRIMARY KEY NOT NULL, metadata_id TEXT NOT NULL REFERENCES metadata (id), revision INTEGER NOT NULL, value_json TEXT NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (metadata_id, id, revision), UNIQUE (metadata_id, revision))"
     },
     {
       "name": "metadata_tombstone",
@@ -742,9 +742,9 @@
         {
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
           "table": "metadata_tombstone",
-          "referenced_table": "write_transaction",
+          "referenced_table": "transaction",
           "columns": [
             "created_by_transaction_id"
           ],
@@ -785,7 +785,7 @@
           ]
         }
       ],
-      "def": "CREATE TABLE metadata_tombstone (id TEXT PRIMARY KEY NOT NULL, metadata_id TEXT NOT NULL REFERENCES metadata (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (metadata_id, revision))"
+      "def": "CREATE TABLE metadata_tombstone (id TEXT PRIMARY KEY NOT NULL, metadata_id TEXT NOT NULL REFERENCES metadata (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (metadata_id, revision))"
     },
     {
       "name": "relationship",
@@ -818,7 +818,7 @@
           "nullable": false
         },
         {
-          "name": "relation_name",
+          "name": "relation_id",
           "type": "TEXT",
           "nullable": false
         },
@@ -828,13 +828,13 @@
           "nullable": false
         },
         {
-          "name": "subject_relation_name",
+          "name": "subject_relation_id",
           "type": "TEXT",
           "nullable": false,
           "default": "''"
         },
         {
-          "name": "subject_type",
+          "name": "subject_type_id",
           "type": "TEXT",
           "nullable": false
         },
@@ -844,7 +844,7 @@
           "nullable": false
         },
         {
-          "name": "target_type",
+          "name": "target_type_id",
           "type": "TEXT",
           "nullable": false
         }
@@ -852,24 +852,24 @@
       "indexes": [
         {
           "name": "relationship_current_by_subject",
-          "def": "CREATE INDEX relationship_current_by_subject ON relationship (data_model_id, subject_type, subject_ref, subject_relation_name) WHERE current_property_id IS NOT NULL",
+          "def": "CREATE INDEX relationship_current_by_subject ON relationship (data_model_id, subject_type_id, subject_ref, subject_relation_id) WHERE current_property_id IS NOT NULL",
           "table": "relationship",
           "columns": [
             "data_model_id",
-            "subject_type",
+            "subject_type_id",
             "subject_ref",
-            "subject_relation_name"
+            "subject_relation_id"
           ]
         },
         {
           "name": "relationship_current_by_target",
-          "def": "CREATE INDEX relationship_current_by_target ON relationship (data_model_id, target_type, target_ref, relation_name) WHERE current_property_id IS NOT NULL",
+          "def": "CREATE INDEX relationship_current_by_target ON relationship (data_model_id, target_type_id, target_ref, relation_id) WHERE current_property_id IS NOT NULL",
           "table": "relationship",
           "columns": [
             "data_model_id",
-            "target_type",
+            "target_type_id",
             "target_ref",
-            "relation_name"
+            "relation_id"
           ]
         },
         {
@@ -882,16 +882,16 @@
         },
         {
           "name": "sqlite_autoindex_relationship_2",
-          "def": "UNIQUE (data_model_id, target_type, target_ref, relation_name, subject_type, subject_ref, subject_relation_name)",
+          "def": "UNIQUE (data_model_id, target_type_id, target_ref, relation_id, subject_type_id, subject_ref, subject_relation_id)",
           "table": "relationship",
           "columns": [
             "data_model_id",
-            "target_type",
+            "target_type_id",
             "target_ref",
-            "relation_name",
-            "subject_type",
+            "relation_id",
+            "subject_type_id",
             "subject_ref",
-            "subject_relation_name"
+            "subject_relation_id"
           ]
         }
       ],
@@ -938,20 +938,20 @@
         {
           "name": "sqlite_autoindex_relationship_2",
           "type": "UNIQUE",
-          "def": "UNIQUE (data_model_id, target_type, target_ref, relation_name, subject_type, subject_ref, subject_relation_name)",
+          "def": "UNIQUE (data_model_id, target_type_id, target_ref, relation_id, subject_type_id, subject_ref, subject_relation_id)",
           "table": "relationship",
           "columns": [
             "data_model_id",
-            "target_type",
+            "target_type_id",
             "target_ref",
-            "relation_name",
-            "subject_type",
+            "relation_id",
+            "subject_type_id",
             "subject_ref",
-            "subject_relation_name"
+            "subject_relation_id"
           ]
         }
       ],
-      "def": "CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, data_model_id TEXT NOT NULL REFERENCES data_model (id), target_type TEXT NOT NULL, target_ref TEXT NOT NULL, relation_name TEXT NOT NULL, subject_type TEXT NOT NULL, subject_ref TEXT NOT NULL, subject_relation_name TEXT NOT NULL DEFAULT '', UNIQUE (data_model_id, target_type, target_ref, relation_name, subject_type, subject_ref, subject_relation_name), FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision))"
+      "def": "CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, data_model_id TEXT NOT NULL REFERENCES data_model (id), target_type_id TEXT NOT NULL, target_ref TEXT NOT NULL, relation_id TEXT NOT NULL, subject_type_id TEXT NOT NULL, subject_ref TEXT NOT NULL, subject_relation_id TEXT NOT NULL DEFAULT '', UNIQUE (data_model_id, target_type_id, target_ref, relation_id, subject_type_id, subject_ref, subject_relation_id), FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision))"
     },
     {
       "name": "relationship_property",
@@ -1016,9 +1016,9 @@
         {
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
           "table": "relationship_property",
-          "referenced_table": "write_transaction",
+          "referenced_table": "transaction",
           "columns": [
             "created_by_transaction_id"
           ],
@@ -1070,7 +1070,7 @@
           ]
         }
       ],
-      "def": "CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL REFERENCES relationship (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (relationship_id, id, revision), UNIQUE (relationship_id, revision))"
+      "def": "CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL REFERENCES relationship (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (relationship_id, id, revision), UNIQUE (relationship_id, revision))"
     },
     {
       "name": "relationship_tombstone",
@@ -1125,9 +1125,9 @@
         {
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
           "table": "relationship_tombstone",
-          "referenced_table": "write_transaction",
+          "referenced_table": "transaction",
           "columns": [
             "created_by_transaction_id"
           ],
@@ -1168,7 +1168,7 @@
           ]
         }
       ],
-      "def": "CREATE TABLE relationship_tombstone (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL REFERENCES relationship (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES write_transaction (id), UNIQUE (relationship_id, revision))"
+      "def": "CREATE TABLE relationship_tombstone (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL REFERENCES relationship (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (relationship_id, revision))"
     },
     {
       "name": "schema_migration",
@@ -1288,7 +1288,7 @@
       "def": "CREATE TABLE tenant (id TEXT PRIMARY KEY NOT NULL, singleton INTEGER NOT NULL UNIQUE DEFAULT 1 CHECK (singleton = 1))"
     },
     {
-      "name": "write_transaction",
+      "name": "transaction",
       "type": "table",
       "columns": [
         {
@@ -1340,17 +1340,17 @@
       ],
       "indexes": [
         {
-          "name": "sqlite_autoindex_write_transaction_1",
+          "name": "sqlite_autoindex_transaction_1",
           "def": "PRIMARY KEY (id)",
-          "table": "write_transaction",
+          "table": "transaction",
           "columns": [
             "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_write_transaction_2",
+          "name": "sqlite_autoindex_transaction_2",
           "def": "UNIQUE (actor_ref, client_ref, idempotency_key)",
-          "table": "write_transaction",
+          "table": "transaction",
           "columns": [
             "actor_ref",
             "client_ref",
@@ -1363,7 +1363,7 @@
           "name": "-",
           "type": "CHECK",
           "def": "CHECK (changed IN (0, 1))",
-          "table": "write_transaction",
+          "table": "transaction",
           "columns": [
             "changed"
           ]
@@ -1372,7 +1372,7 @@
           "name": "-",
           "type": "CHECK",
           "def": "CHECK ((idempotency_key IS NULL) = (intent_json IS NULL))",
-          "table": "write_transaction",
+          "table": "transaction",
           "columns": [
             "id",
             "idempotency_key",
@@ -1380,19 +1380,19 @@
           ]
         },
         {
-          "name": "sqlite_autoindex_write_transaction_1",
+          "name": "sqlite_autoindex_transaction_1",
           "type": "PRIMARY KEY",
           "def": "PRIMARY KEY (id)",
-          "table": "write_transaction",
+          "table": "transaction",
           "columns": [
             "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_write_transaction_2",
+          "name": "sqlite_autoindex_transaction_2",
           "type": "UNIQUE",
           "def": "UNIQUE (actor_ref, client_ref, idempotency_key)",
-          "table": "write_transaction",
+          "table": "transaction",
           "columns": [
             "actor_ref",
             "client_ref",
@@ -1400,7 +1400,7 @@
           ]
         }
       ],
-      "def": "CREATE TABLE write_transaction (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, actor_ref TEXT NOT NULL, client_ref TEXT NOT NULL DEFAULT '', request_id TEXT, idempotency_key TEXT, intent_json TEXT, changed INTEGER NOT NULL CHECK (changed IN (0, 1)), generation INTEGER, CHECK ((idempotency_key IS NULL) = (intent_json IS NULL)), UNIQUE (actor_ref, client_ref, idempotency_key))"
+      "def": "CREATE TABLE \"transaction\" (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, actor_ref TEXT NOT NULL, client_ref TEXT NOT NULL DEFAULT '', request_id TEXT, idempotency_key TEXT, intent_json TEXT, changed INTEGER NOT NULL CHECK (changed IN (0, 1)), generation INTEGER, CHECK ((idempotency_key IS NULL) = (intent_json IS NULL)), UNIQUE (actor_ref, client_ref, idempotency_key))"
     }
   ],
   "relations": [
@@ -1453,12 +1453,12 @@
         "created_by_transaction_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "write_transaction",
+      "parent_table": "transaction",
       "parent_columns": [
         "id"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
       "table": "data_model_property",
@@ -1479,12 +1479,12 @@
         "created_by_transaction_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "write_transaction",
+      "parent_table": "transaction",
       "parent_columns": [
         "id"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
       "table": "data_model_tombstone",
@@ -1505,12 +1505,12 @@
         "created_by_transaction_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "write_transaction",
+      "parent_table": "transaction",
       "parent_columns": [
         "id"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
       "table": "metadata",
@@ -1548,12 +1548,12 @@
         "created_by_transaction_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "write_transaction",
+      "parent_table": "transaction",
       "parent_columns": [
         "id"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
       "table": "metadata_tombstone",
@@ -1574,12 +1574,12 @@
         "created_by_transaction_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "write_transaction",
+      "parent_table": "transaction",
       "parent_columns": [
         "id"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
       "table": "relationship",
@@ -1630,12 +1630,12 @@
         "created_by_transaction_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "write_transaction",
+      "parent_table": "transaction",
       "parent_columns": [
         "id"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
       "table": "relationship_tombstone",
@@ -1656,12 +1656,12 @@
         "created_by_transaction_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "write_transaction",
+      "parent_table": "transaction",
       "parent_columns": [
         "id"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     }
   ],
   "driver": {

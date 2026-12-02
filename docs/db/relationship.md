@@ -6,7 +6,7 @@
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, data_model_id TEXT NOT NULL REFERENCES data_model (id), target_type TEXT NOT NULL, target_ref TEXT NOT NULL, relation_name TEXT NOT NULL, subject_type TEXT NOT NULL, subject_ref TEXT NOT NULL, subject_relation_name TEXT NOT NULL DEFAULT '', UNIQUE (data_model_id, target_type, target_ref, relation_name, subject_type, subject_ref, subject_relation_name), FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision))
+CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, data_model_id TEXT NOT NULL REFERENCES data_model (id), target_type_id TEXT NOT NULL, target_ref TEXT NOT NULL, relation_id TEXT NOT NULL, subject_type_id TEXT NOT NULL, subject_ref TEXT NOT NULL, subject_relation_id TEXT NOT NULL DEFAULT '', UNIQUE (data_model_id, target_type_id, target_ref, relation_id, subject_type_id, subject_ref, subject_relation_id), FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision))
 ```
 
 </details>
@@ -20,12 +20,12 @@ CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, genera
 | data_model_id | TEXT |  | false |  | [data_model](data_model.md) |  |
 | generation | INTEGER | 0 | false |  | [relationship_property](relationship_property.md) |  |
 | id | TEXT |  | false | [relationship_property](relationship_property.md) [relationship_tombstone](relationship_tombstone.md) | [relationship_property](relationship_property.md) |  |
-| relation_name | TEXT |  | false |  |  |  |
+| relation_id | TEXT |  | false |  |  |  |
 | subject_ref | TEXT |  | false |  |  |  |
-| subject_relation_name | TEXT | '' | false |  |  |  |
-| subject_type | TEXT |  | false |  |  |  |
+| subject_relation_id | TEXT | '' | false |  |  |  |
+| subject_type_id | TEXT |  | false |  |  |  |
 | target_ref | TEXT |  | false |  |  |  |
-| target_type | TEXT |  | false |  |  |  |
+| target_type_id | TEXT |  | false |  |  |  |
 
 ## Constraints
 
@@ -34,16 +34,16 @@ CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, genera
 | - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (id, current_property_id, generation) REFERENCES relationship_property (relationship_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | - (Foreign key ID: 1) | FOREIGN KEY | FOREIGN KEY (data_model_id) REFERENCES data_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | sqlite_autoindex_relationship_1 | PRIMARY KEY | PRIMARY KEY (id) |
-| sqlite_autoindex_relationship_2 | UNIQUE | UNIQUE (data_model_id, target_type, target_ref, relation_name, subject_type, subject_ref, subject_relation_name) |
+| sqlite_autoindex_relationship_2 | UNIQUE | UNIQUE (data_model_id, target_type_id, target_ref, relation_id, subject_type_id, subject_ref, subject_relation_id) |
 
 ## Indexes
 
 | Name | Definition |
 | ---- | ---------- |
-| relationship_current_by_subject | CREATE INDEX relationship_current_by_subject ON relationship (data_model_id, subject_type, subject_ref, subject_relation_name) WHERE current_property_id IS NOT NULL |
-| relationship_current_by_target | CREATE INDEX relationship_current_by_target ON relationship (data_model_id, target_type, target_ref, relation_name) WHERE current_property_id IS NOT NULL |
+| relationship_current_by_subject | CREATE INDEX relationship_current_by_subject ON relationship (data_model_id, subject_type_id, subject_ref, subject_relation_id) WHERE current_property_id IS NOT NULL |
+| relationship_current_by_target | CREATE INDEX relationship_current_by_target ON relationship (data_model_id, target_type_id, target_ref, relation_id) WHERE current_property_id IS NOT NULL |
 | sqlite_autoindex_relationship_1 | PRIMARY KEY (id) |
-| sqlite_autoindex_relationship_2 | UNIQUE (data_model_id, target_type, target_ref, relation_name, subject_type, subject_ref, subject_relation_name) |
+| sqlite_autoindex_relationship_2 | UNIQUE (data_model_id, target_type_id, target_ref, relation_id, subject_type_id, subject_ref, subject_relation_id) |
 
 ## Relations
 
@@ -61,12 +61,12 @@ erDiagram
   TEXT data_model_id FK
   INTEGER generation FK
   TEXT id PK
-  TEXT relation_name
+  TEXT relation_id
   TEXT subject_ref
-  TEXT subject_relation_name
-  TEXT subject_type
+  TEXT subject_relation_id
+  TEXT subject_type_id
   TEXT target_ref
-  TEXT target_type
+  TEXT target_type_id
 }
 "relationship_property" {
   TEXT created_at

@@ -2,7 +2,8 @@
   (:require
    [clojure.edn :as edn]
    [clojure.java.io :as io]
-   [clojure.string :as str])
+   [clojure.string :as str]
+   [honey.sql :as sql])
   (:import
    (java.nio.charset StandardCharsets)
    (java.security MessageDigest)
@@ -50,7 +51,10 @@
      (with-write-transaction
        (fn [{:keys [execute! query!]}]
          (execute! [ledger])
-         (let [applied (query! ["SELECT id, checksum FROM schema_migration ORDER BY position"])
+         (let [applied (query! (sql/format {:select [:id :checksum]
+                                            :from [:schema_migration]
+                                            :order-by [:position]}
+                                 {:quoted true}))
                applied-count (count applied)]
            (when-not (= applied (vec (take applied-count expected)))
              (throw (ex-info "Migration history differs from the bundled manifest"
@@ -59,8 +63,10 @@
            (mapv (fn [position {:keys [id checksum statements]}]
                    (doseq [statement statements]
                      (execute! [statement]))
-                   (execute! ["INSERT INTO schema_migration (position, id, checksum) VALUES (?, ?, ?)"
-                              position id checksum])
+                   (execute! (sql/format {:insert-into :schema_migration
+                                          :columns [:position :id :checksum]
+                                          :values [[position id checksum]]}
+                                         {:quoted true}))
                    id)
                  (iterate inc (inc applied-count))
                  (subvec prepared applied-count))))))))

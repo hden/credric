@@ -1,38 +1,41 @@
 module credric.model.authorization exposing (
-    Principal, ResourceRef, RoleRef, Role, PermissionRef, Permission, Grant,
+    Principal, ResourceRef, RoleRef, Role, PermissionRef, Permission, Grant, EntityProperties,
     Subject, DirectPrincipal, PrincipalSet,
     SubjectType, DirectType, SubjectSetType,
     SubjectAdmitted, SubjectNotAllowed, IncompatibleResourceType,
     admitSubject, grantRole
 )
 
-import credric.model.identity ( ExternalIdentity, GrantId, QualifiedName, TenantId )
+import credric.model.identity ( Alias, DisplayName, ExternalRef, GrantId, QualifiedId, TenantId )
 
-data Principal = { typeName: QualifiedName, identity: ExternalIdentity }
-data ResourceRef = { typeName: QualifiedName, identity: ExternalIdentity }
+data Principal = { typeId: QualifiedId, ref: ExternalRef }
+data ResourceRef = { typeId: QualifiedId, ref: ExternalRef }
 
 data Subject = DirectPrincipal | PrincipalSet
 data DirectPrincipal = { principal: Principal }
-data PrincipalSet = { principal: Principal, relation: QualifiedName }
+data PrincipalSet = { principal: Principal, relationId: QualifiedId }
 
 data SubjectType = DirectType | SubjectSetType
-data DirectType = { typeName: QualifiedName }
-data SubjectSetType = { typeName: QualifiedName, relation: QualifiedName }
+data DirectType = { typeId: QualifiedId }
+data SubjectSetType = { typeId: QualifiedId, relationId: QualifiedId }
 
-data RoleRef = { name: QualifiedName, resourceType: QualifiedName }
-data Role = { ref: RoleRef, allowedSubjects: List<SubjectType> }
+data EntityProperties = { displayName: DisplayName?, aliases: Set<Alias> }
+
+data RoleRef = { id: QualifiedId, resourceTypeId: QualifiedId }
+data Role = { ...EntityProperties, ref: RoleRef, allowedSubjects: List<SubjectType> }
 
 // Direct relations grant the permission on this resource. Inherited relations
-// identify other resources whose permission of the same name is considered.
-data PermissionRef = { name: QualifiedName, resourceType: QualifiedName }
+// identify other resources whose permission with the same ID is considered.
+data PermissionRef = { id: QualifiedId, resourceTypeId: QualifiedId }
 data Permission = {
+    ...EntityProperties,
     ref: PermissionRef,
-    direct: List<QualifiedName>,
-    inherited: List<QualifiedName>
+    direct: List<QualifiedId>,
+    inherited: List<QualifiedId>
 }
 
 data Grant = { id: GrantId, tenant: TenantId, resource: ResourceRef, role: RoleRef, subject: Subject }
-    invariant resource.typeName.value == role.resourceType.value
+    invariant resource.typeId.value == role.resourceTypeId.value
 
 // A role requires a resource of the declared type and a subject of one of the
 // declared forms. The same subject constraint also applies to non-role relations.
@@ -49,10 +52,10 @@ behavior grantRole : (id: GrantId, tenant: TenantId, role: Role, resource: Resou
     constructs Grant, DirectType, SubjectSetType
 
 let grantRole (id, tenant, role, resource, subject) = {
-    guard resource.typeName.value == role.ref.resourceType.value else IncompatibleResourceType
+    guard resource.typeId.value == role.ref.resourceTypeId.value else IncompatibleResourceType
     let subjectType = match subject with
-        | DirectPrincipal { principal } -> DirectType { typeName = principal.typeName }
-        | PrincipalSet { principal, relation } -> SubjectSetType { typeName = principal.typeName, relation = relation }
+        | DirectPrincipal { principal } -> DirectType { typeId = principal.typeId }
+        | PrincipalSet { principal, relationId } -> SubjectSetType { typeId = principal.typeId, relationId = relationId }
     guard List.contains(subjectType, role.allowedSubjects) else SubjectNotAllowed
     Grant { id = id, tenant = tenant, resource = resource, role = role.ref, subject = subject }
 }

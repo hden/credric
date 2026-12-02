@@ -1,4 +1,4 @@
-# write_transaction
+# transaction
 
 ## Description
 
@@ -6,7 +6,7 @@
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE write_transaction (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, actor_ref TEXT NOT NULL, client_ref TEXT NOT NULL DEFAULT '', request_id TEXT, idempotency_key TEXT, intent_json TEXT, changed INTEGER NOT NULL CHECK (changed IN (0, 1)), generation INTEGER, CHECK ((idempotency_key IS NULL) = (intent_json IS NULL)), UNIQUE (actor_ref, client_ref, idempotency_key))
+CREATE TABLE "transaction" (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, actor_ref TEXT NOT NULL, client_ref TEXT NOT NULL DEFAULT '', request_id TEXT, idempotency_key TEXT, intent_json TEXT, changed INTEGER NOT NULL CHECK (changed IN (0, 1)), generation INTEGER, CHECK ((idempotency_key IS NULL) = (intent_json IS NULL)), UNIQUE (actor_ref, client_ref, idempotency_key))
 ```
 
 </details>
@@ -31,30 +31,30 @@ CREATE TABLE write_transaction (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, a
 | ---- | ---- | ---------- |
 | - | CHECK | CHECK (changed IN (0, 1)) |
 | - | CHECK | CHECK ((idempotency_key IS NULL) = (intent_json IS NULL)) |
-| sqlite_autoindex_write_transaction_1 | PRIMARY KEY | PRIMARY KEY (id) |
-| sqlite_autoindex_write_transaction_2 | UNIQUE | UNIQUE (actor_ref, client_ref, idempotency_key) |
+| sqlite_autoindex_transaction_1 | PRIMARY KEY | PRIMARY KEY (id) |
+| sqlite_autoindex_transaction_2 | UNIQUE | UNIQUE (actor_ref, client_ref, idempotency_key) |
 
 ## Indexes
 
 | Name | Definition |
 | ---- | ---------- |
-| sqlite_autoindex_write_transaction_1 | PRIMARY KEY (id) |
-| sqlite_autoindex_write_transaction_2 | UNIQUE (actor_ref, client_ref, idempotency_key) |
+| sqlite_autoindex_transaction_1 | PRIMARY KEY (id) |
+| sqlite_autoindex_transaction_2 | UNIQUE (actor_ref, client_ref, idempotency_key) |
 
 ## Relations
 
 ```mermaid
 erDiagram
 
-"data_model_activation" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"data_model_property" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"data_model_tombstone" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"metadata_property" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"metadata_tombstone" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"relationship_property" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"relationship_tombstone" }o--|| "write_transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES write_transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"data_model_activation" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"data_model_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"data_model_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"metadata_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"metadata_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"relationship_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
-"write_transaction" {
+"transaction" {
   TEXT actor_ref
   INTEGER changed
   TEXT client_ref
