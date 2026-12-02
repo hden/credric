@@ -30,7 +30,7 @@ jobs:
           bb: 1.13.230
           clj-kondo: 2026.12.01
       - name: Restore Maven dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.m2/repository
           key: ${{ runner.os }}-${{ runner.arch }}-jdk25-maven-${{ hashFiles('deps.edn') }}
@@ -44,7 +44,7 @@ jobs:
         with:
           version: v1.97.0
       - name: Restore Souther compiler
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.cache/credric/souther/v0.5.0
           key: ${{ runner.os }}-${{ runner.arch }}-souther-v0.5.0
