@@ -12,8 +12,14 @@ comments:
     tableComment: Records the policy revision activated at bootstrap.
   - table: authorization_model_tombstone
     tableComment: Reserved for policy deletion.
-  - table: metadata
-    tableComment: Reserved for the metadata API. Metadata properties attach to target references.
+  - table: target_property
+    tableComment: Immutable changes to a target's scoped metadata. Changes from one command share a transaction.
+    columnComments:
+      target_ref: Credric ID or qualified external reference, interpreted according to target_kind.
+      owner_ref: Writer scope owner. The transaction records the actual actor and client.
+      value_json: SQL NULL removes the key. JSON null is a stored value.
+  - table: target_property_current
+    tableComment: Derived view of the latest visible value of each key before caller-specific access filtering.
   - table: relationship
     tableComment: Stable tuple and its current state. External references require no master rows.
     columnComments:

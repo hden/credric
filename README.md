@@ -61,7 +61,7 @@ The prototype is for trusted in-process use. The host authenticates the actor an
 
 ## Persistence and deployment
 
-The [authorization policy vocabulary](docs/vocabulary.md#authorization-rules) describes the contents of the current `authorization_model` table. The [database naming rules](docs/database-design.md) define atom, property, tombstone, and transaction records. The [SQL migrations](resources/migrations.edn) install the physical schema for one tenant DB, including metadata scoped to `system`, `user`, or `app`. Metadata attaches to a stable target key, so an external reference can carry labels before it appears in a relationship.
+The [authorization policy vocabulary](docs/vocabulary.md#authorization-rules) describes the contents of the current `authorization_model` table. The [database naming rules](docs/database-design.md) define atom, property, tombstone, and transaction records. The [SQL migrations](resources/migrations.edn) install the physical schema for one tenant DB, including metadata scoped to `system`, `user`, or `app`. Metadata changes are recorded as target properties, so an external reference can carry labels before it appears in a relationship. The current-property view supplies values for filtering.
 
 ### Database migrations
 

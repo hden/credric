@@ -16,9 +16,17 @@ Records have an `id` primary key. Use `<table>_id` for a foreign key and `create
 
 A write appends a property and points the atom at that property's ID. A delete appends a tombstone and clears the pointer. The composite pointer constraint ensures the property belongs to that atom. The atom's generation advances on either change so a CAS can distinguish two absent states. Authored authorization model properties also have a definition revision. The authorization model generation tracks activation, and `authorization_model_activation` records which property took effect. An authorization model tombstone records the generation at which the atom became absent.
 
-`authorization_model`, `relationship`, and `metadata` are atoms. The relationship's tuple is its stable lookup key. Its property records presence, and its tombstone records revocation. `tenant` is the identity of the tenant database. Tenant metadata uses the same metadata atom as other targets.
+`authorization_model` and `relationship` are atoms. The relationship's tuple is its stable lookup key. Its property records presence, and its tombstone records revocation. `tenant` is the identity of the tenant database.
 
 The physical table name is `transaction`. Quote it as `"transaction"` in SQL. Runtime query builders use HoneySQL with identifier quoting and bound values. Migration DDL remains ordered SQL.
+
+## Target metadata
+
+A target exposes metadata as maps grouped by scope and owner. Properties authored as part of an authorization model revision stay with that revision. Independently editable annotations, including annotations on relationships and policy definitions, use the same target property storage as annotations on external references. A metadata update leaves the relationship generation and active authorization policy unchanged. Resource and principal reference annotations can be recorded before either participates in a relationship.
+
+`target_property` stores immutable changes keyed by target, scope, owner, property kind, qualified key, and per-key revision. Each accepted patch groups its changes under one logical transaction. The transaction records the actor and client. Key revisions order changes to that key, while a transaction records which keys changed together. SQL NULL denotes removal and JSON `null` denotes a value. The target is interpreted by its kind. Credric-owned targets use their Credric identifiers, and external targets use qualified references. An external reference identifies the annotation address within the tenant. Searches return matching references with no guarantee of uniqueness or existence in the source system.
+
+`target_property_current` derives the current maps and listing candidates. For each property it exposes the latest revision if that revision has a value. The label index supports narrowing by target kind, scope, owner, and key before checking the latest revision. List operations also apply caller visibility and any target lifecycle checks. The schema provides storage, history, and the current view. Metadata API authorization and patch handling remain to be implemented.
 
 ## Accepted writes and replay
 

@@ -25,4 +25,4 @@ The SQL table `authorization_model` identifies an independently versioned set of
 
 Metadata is a property of its target. An API can attach a label to a principal, resource, role, relationship, or tenant. The `system`, `user`, and `app` scopes identify who controls a value. The key identifies which property is set, and the value can be versioned or removed.
 
-For a Credric-owned record the natural attachment point is its property state. For an external target, a tenant can keep annotations in a local sidecar keyed by the external reference. The sidecar is subordinate to the target, and the reference remains usable without a local annotation. The current `metadata` and `metadata_property` tables are a draft implementation. A physical redesign needs to choose how owner-scoped updates and label searches share history.
+Properties authored with a target revision belong to that revision. Independently editable annotations are target properties with their own edit history. Credric can annotate an external reference directly. The reference remains usable without local properties. See [target metadata storage](database-design.md#target-metadata).

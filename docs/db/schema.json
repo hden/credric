@@ -409,391 +409,6 @@
       "def": "CREATE TABLE authorization_model_tombstone (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (authorization_model_id, revision))"
     },
     {
-      "name": "metadata",
-      "type": "table",
-      "comment": "Reserved for the metadata API. Metadata properties attach to target references.",
-      "columns": [
-        {
-          "name": "created_at",
-          "type": "TEXT",
-          "nullable": true
-        },
-        {
-          "name": "current_property_id",
-          "type": "TEXT",
-          "nullable": true
-        },
-        {
-          "name": "generation",
-          "type": "INTEGER",
-          "nullable": false,
-          "default": "0"
-        },
-        {
-          "name": "id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "key_id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "kind",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "owner_ref",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "scope",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "target_kind",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "target_ref",
-          "type": "TEXT",
-          "nullable": false
-        }
-      ],
-      "indexes": [
-        {
-          "name": "metadata_current_by_label",
-          "def": "CREATE INDEX metadata_current_by_label ON metadata (target_kind, scope, owner_ref, key_id) WHERE current_property_id IS NOT NULL AND kind = 'label'",
-          "table": "metadata",
-          "columns": [
-            "target_kind",
-            "scope",
-            "owner_ref",
-            "key_id"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_metadata_1",
-          "def": "PRIMARY KEY (id)",
-          "table": "metadata",
-          "columns": [
-            "id"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_metadata_2",
-          "def": "UNIQUE (target_kind, target_ref, scope, owner_ref, kind, key_id)",
-          "table": "metadata",
-          "columns": [
-            "target_kind",
-            "target_ref",
-            "scope",
-            "owner_ref",
-            "kind",
-            "key_id"
-          ]
-        }
-      ],
-      "constraints": [
-        {
-          "name": "-",
-          "type": "CHECK",
-          "def": "CHECK (scope IN ('system', 'user', 'app'))",
-          "table": "metadata",
-          "columns": [
-            "scope"
-          ]
-        },
-        {
-          "name": "-",
-          "type": "CHECK",
-          "def": "CHECK (kind IN ('label', 'attribute'))",
-          "table": "metadata",
-          "columns": [
-            "kind"
-          ]
-        },
-        {
-          "name": "-",
-          "type": "CHECK",
-          "def": "CHECK (scope != 'system' OR owner_ref = 'system')",
-          "table": "metadata",
-          "columns": [
-            "scope",
-            "owner_ref"
-          ]
-        },
-        {
-          "name": "- (Foreign key ID: 0)",
-          "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (id, current_property_id, generation) REFERENCES metadata_property (metadata_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "metadata",
-          "referenced_table": "metadata_property",
-          "columns": [
-            "id",
-            "current_property_id",
-            "generation"
-          ],
-          "referenced_columns": [
-            "metadata_id",
-            "id",
-            "revision"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_metadata_1",
-          "type": "PRIMARY KEY",
-          "def": "PRIMARY KEY (id)",
-          "table": "metadata",
-          "columns": [
-            "id"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_metadata_2",
-          "type": "UNIQUE",
-          "def": "UNIQUE (target_kind, target_ref, scope, owner_ref, kind, key_id)",
-          "table": "metadata",
-          "columns": [
-            "target_kind",
-            "target_ref",
-            "scope",
-            "owner_ref",
-            "kind",
-            "key_id"
-          ]
-        }
-      ],
-      "def": "CREATE TABLE metadata (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, generation INTEGER NOT NULL DEFAULT 0, current_property_id TEXT, target_kind TEXT NOT NULL, target_ref TEXT NOT NULL, scope TEXT NOT NULL CHECK (scope IN ('system', 'user', 'app')), owner_ref TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('label', 'attribute')), key_id TEXT NOT NULL, CHECK (scope != 'system' OR owner_ref = 'system'), UNIQUE (target_kind, target_ref, scope, owner_ref, kind, key_id), FOREIGN KEY (id, current_property_id, generation) REFERENCES metadata_property (metadata_id, id, revision))"
-    },
-    {
-      "name": "metadata_property",
-      "type": "table",
-      "columns": [
-        {
-          "name": "created_at",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "created_by_transaction_id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "metadata_id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "revision",
-          "type": "INTEGER",
-          "nullable": false
-        },
-        {
-          "name": "value_json",
-          "type": "TEXT",
-          "nullable": false
-        }
-      ],
-      "indexes": [
-        {
-          "name": "sqlite_autoindex_metadata_property_1",
-          "def": "PRIMARY KEY (id)",
-          "table": "metadata_property",
-          "columns": [
-            "id"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_metadata_property_2",
-          "def": "UNIQUE (metadata_id, id, revision)",
-          "table": "metadata_property",
-          "columns": [
-            "metadata_id",
-            "id",
-            "revision"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_metadata_property_3",
-          "def": "UNIQUE (metadata_id, revision)",
-          "table": "metadata_property",
-          "columns": [
-            "metadata_id",
-            "revision"
-          ]
-        }
-      ],
-      "constraints": [
-        {
-          "name": "- (Foreign key ID: 0)",
-          "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "metadata_property",
-          "referenced_table": "transaction",
-          "columns": [
-            "created_by_transaction_id"
-          ],
-          "referenced_columns": [
-            "id"
-          ]
-        },
-        {
-          "name": "- (Foreign key ID: 1)",
-          "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (metadata_id) REFERENCES metadata (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "metadata_property",
-          "referenced_table": "metadata",
-          "columns": [
-            "metadata_id"
-          ],
-          "referenced_columns": [
-            "id"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_metadata_property_1",
-          "type": "PRIMARY KEY",
-          "def": "PRIMARY KEY (id)",
-          "table": "metadata_property",
-          "columns": [
-            "id"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_metadata_property_2",
-          "type": "UNIQUE",
-          "def": "UNIQUE (metadata_id, id, revision)",
-          "table": "metadata_property",
-          "columns": [
-            "metadata_id",
-            "id",
-            "revision"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_metadata_property_3",
-          "type": "UNIQUE",
-          "def": "UNIQUE (metadata_id, revision)",
-          "table": "metadata_property",
-          "columns": [
-            "metadata_id",
-            "revision"
-          ]
-        }
-      ],
-      "def": "CREATE TABLE metadata_property (id TEXT PRIMARY KEY NOT NULL, metadata_id TEXT NOT NULL REFERENCES metadata (id), revision INTEGER NOT NULL, value_json TEXT NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (metadata_id, id, revision), UNIQUE (metadata_id, revision))"
-    },
-    {
-      "name": "metadata_tombstone",
-      "type": "table",
-      "columns": [
-        {
-          "name": "created_at",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "created_by_transaction_id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "metadata_id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "revision",
-          "type": "INTEGER",
-          "nullable": false
-        }
-      ],
-      "indexes": [
-        {
-          "name": "sqlite_autoindex_metadata_tombstone_1",
-          "def": "PRIMARY KEY (id)",
-          "table": "metadata_tombstone",
-          "columns": [
-            "id"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_metadata_tombstone_2",
-          "def": "UNIQUE (metadata_id, revision)",
-          "table": "metadata_tombstone",
-          "columns": [
-            "metadata_id",
-            "revision"
-          ]
-        }
-      ],
-      "constraints": [
-        {
-          "name": "- (Foreign key ID: 0)",
-          "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "metadata_tombstone",
-          "referenced_table": "transaction",
-          "columns": [
-            "created_by_transaction_id"
-          ],
-          "referenced_columns": [
-            "id"
-          ]
-        },
-        {
-          "name": "- (Foreign key ID: 1)",
-          "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (metadata_id) REFERENCES metadata (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "metadata_tombstone",
-          "referenced_table": "metadata",
-          "columns": [
-            "metadata_id"
-          ],
-          "referenced_columns": [
-            "id"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_metadata_tombstone_1",
-          "type": "PRIMARY KEY",
-          "def": "PRIMARY KEY (id)",
-          "table": "metadata_tombstone",
-          "columns": [
-            "id"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_metadata_tombstone_2",
-          "type": "UNIQUE",
-          "def": "UNIQUE (metadata_id, revision)",
-          "table": "metadata_tombstone",
-          "columns": [
-            "metadata_id",
-            "revision"
-          ]
-        }
-      ],
-      "def": "CREATE TABLE metadata_tombstone (id TEXT PRIMARY KEY NOT NULL, metadata_id TEXT NOT NULL REFERENCES metadata (id), revision INTEGER NOT NULL, created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (metadata_id, revision))"
-    },
-    {
       "name": "relationship",
       "type": "table",
       "comment": "Stable tuple and its current state. External references require no master rows.",
@@ -1236,6 +851,213 @@
       "def": "CREATE TABLE schema_migration (position INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, checksum TEXT NOT NULL)"
     },
     {
+      "name": "target_property",
+      "type": "table",
+      "comment": "Immutable changes to a target's scoped metadata. Changes from one command share a transaction.",
+      "columns": [
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "created_by_transaction_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "key_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "owner_ref",
+          "type": "TEXT",
+          "nullable": false,
+          "comment": "Writer scope owner. The transaction records the actual actor and client."
+        },
+        {
+          "name": "revision",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "scope",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "target_kind",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "target_ref",
+          "type": "TEXT",
+          "nullable": false,
+          "comment": "Credric ID or qualified external reference, interpreted according to target_kind."
+        },
+        {
+          "name": "value_json",
+          "type": "TEXT",
+          "nullable": true,
+          "comment": "SQL NULL removes the key. JSON null is a stored value."
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_target_property_1",
+          "def": "PRIMARY KEY (target_kind, target_ref, scope, owner_ref, kind, key_id, revision)",
+          "table": "target_property",
+          "columns": [
+            "target_kind",
+            "target_ref",
+            "scope",
+            "owner_ref",
+            "kind",
+            "key_id",
+            "revision"
+          ]
+        },
+        {
+          "name": "target_property_label",
+          "def": "CREATE INDEX target_property_label ON target_property (target_kind, scope, owner_ref, key_id, value_json) WHERE kind = 'label' AND value_json IS NOT NULL",
+          "table": "target_property",
+          "columns": [
+            "target_kind",
+            "scope",
+            "owner_ref",
+            "key_id",
+            "value_json"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (scope IN ('system', 'user', 'app'))",
+          "table": "target_property",
+          "columns": [
+            "scope"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (kind IN ('label', 'attribute'))",
+          "table": "target_property",
+          "columns": [
+            "kind"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (value_json IS NULL OR json_valid(value_json))",
+          "table": "target_property",
+          "columns": [
+            "value_json"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (scope \u003c\u003e 'system' OR owner_ref = 'system')",
+          "table": "target_property",
+          "columns": [
+            "scope",
+            "owner_ref"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "target_property",
+          "referenced_table": "transaction",
+          "columns": [
+            "created_by_transaction_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_target_property_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (target_kind, target_ref, scope, owner_ref, kind, key_id, revision)",
+          "table": "target_property",
+          "columns": [
+            "target_kind",
+            "target_ref",
+            "scope",
+            "owner_ref",
+            "kind",
+            "key_id",
+            "revision"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE target_property (target_kind TEXT NOT NULL, target_ref TEXT NOT NULL, scope TEXT NOT NULL CHECK (scope IN ('system', 'user', 'app')), owner_ref TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('label', 'attribute')), key_id TEXT NOT NULL, revision INTEGER NOT NULL, value_json TEXT CHECK (value_json IS NULL OR json_valid(value_json)), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), CHECK (scope \u003c\u003e 'system' OR owner_ref = 'system'), PRIMARY KEY (target_kind, target_ref, scope, owner_ref, kind, key_id, revision))"
+    },
+    {
+      "name": "target_property_current",
+      "type": "view",
+      "comment": "Derived view of the latest visible value of each key before caller-specific access filtering.",
+      "columns": [
+        {
+          "name": "key_id",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "kind",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "owner_ref",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "revision",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "scope",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "target_kind",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "target_ref",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "value_json",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "def": "CREATE VIEW target_property_current AS SELECT p.target_kind, p.target_ref, p.scope, p.owner_ref, p.kind, p.key_id, p.revision, p.value_json FROM target_property p WHERE p.value_json IS NOT NULL AND NOT EXISTS (SELECT 1 FROM target_property newer WHERE newer.target_kind = p.target_kind AND newer.target_ref = p.target_ref AND newer.scope = p.scope AND newer.owner_ref = p.owner_ref AND newer.kind = p.kind AND newer.key_id = p.key_id AND newer.revision \u003e p.revision)",
+      "referenced_tables": [
+        "target_property"
+      ]
+    },
+    {
       "name": "tenant",
       "type": "table",
       "comment": "Singleton tenant identity, checked when the library opens the database.",
@@ -1531,75 +1353,6 @@
       "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "metadata",
-      "columns": [
-        "id",
-        "current_property_id",
-        "generation"
-      ],
-      "cardinality": "zero_or_more",
-      "parent_table": "metadata_property",
-      "parent_columns": [
-        "metadata_id",
-        "id",
-        "revision"
-      ],
-      "parent_cardinality": "zero_or_one",
-      "def": "FOREIGN KEY (id, current_property_id, generation) REFERENCES metadata_property (metadata_id, id, revision) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-    },
-    {
-      "table": "metadata_property",
-      "columns": [
-        "metadata_id"
-      ],
-      "cardinality": "zero_or_more",
-      "parent_table": "metadata",
-      "parent_columns": [
-        "id"
-      ],
-      "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (metadata_id) REFERENCES metadata (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-    },
-    {
-      "table": "metadata_property",
-      "columns": [
-        "created_by_transaction_id"
-      ],
-      "cardinality": "zero_or_more",
-      "parent_table": "transaction",
-      "parent_columns": [
-        "id"
-      ],
-      "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-    },
-    {
-      "table": "metadata_tombstone",
-      "columns": [
-        "metadata_id"
-      ],
-      "cardinality": "zero_or_more",
-      "parent_table": "metadata",
-      "parent_columns": [
-        "id"
-      ],
-      "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (metadata_id) REFERENCES metadata (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-    },
-    {
-      "table": "metadata_tombstone",
-      "columns": [
-        "created_by_transaction_id"
-      ],
-      "cardinality": "zero_or_more",
-      "parent_table": "transaction",
-      "parent_columns": [
-        "id"
-      ],
-      "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-    },
-    {
       "table": "relationship",
       "columns": [
         "authorization_model_id"
@@ -1670,6 +1423,19 @@
     },
     {
       "table": "relationship_tombstone",
+      "columns": [
+        "created_by_transaction_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "transaction",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "target_property",
       "columns": [
         "created_by_transaction_id"
       ],
