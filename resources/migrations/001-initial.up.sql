@@ -98,18 +98,18 @@ CREATE INDEX relationship_property_history ON relationship_property (relationshi
 CREATE INDEX relationship_tombstone_history ON relationship_tombstone (relationship_id, created_at, id);
 --;;
 
-CREATE TABLE metadata_target (
+CREATE TABLE reference (
     target_kind TEXT NOT NULL CHECK (target_kind IN ('tenant', 'resource', 'principal')),
     target_ref TEXT NOT NULL,
     current_property_id TEXT,
     CHECK ((target_kind = 'tenant') = (target_ref = '')),
     PRIMARY KEY (target_kind, target_ref),
     FOREIGN KEY (target_kind, target_ref, current_property_id)
-        REFERENCES metadata_target_property (target_kind, target_ref, id)
+        REFERENCES reference_property (target_kind, target_ref, id)
 );
 --;;
 
-CREATE TABLE metadata_target_property (
+CREATE TABLE reference_property (
     id TEXT PRIMARY KEY NOT NULL,
     target_kind TEXT NOT NULL,
     target_ref TEXT NOT NULL,
@@ -117,5 +117,5 @@ CREATE TABLE metadata_target_property (
     created_at TEXT NOT NULL,
     created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id),
     UNIQUE (target_kind, target_ref, id),
-    FOREIGN KEY (target_kind, target_ref) REFERENCES metadata_target (target_kind, target_ref)
+    FOREIGN KEY (target_kind, target_ref) REFERENCES reference (target_kind, target_ref)
 );

@@ -8,12 +8,12 @@ comments:
       definition_json: Relation declarations and permission rules in a JSON object.
   - table: authorization_model_tombstone
     tableComment: Reserved for policy deletion.
-  - table: metadata_target
-    tableComment: Current metadata pointer for the database itself or an explicitly registered weak reference.
+  - table: reference
+    tableComment: A registered weak reference or the database reference, with a pointer to its current property.
     columnComments:
       target_ref: Empty for database-level metadata. Resource and principal references include kind, authority, and ID.
-  - table: metadata_target_property
-    tableComment: Immutable scoped metadata for a metadata target.
+  - table: reference_property
+    tableComment: Immutable snapshot of a reference’s scoped properties.
   - table: relationship
     tableComment: Stable tuple and its current state. External references require no master rows.
     columnComments:

@@ -83,7 +83,7 @@
     (is (= {:allowed true} (credric/check tenant query)))
     (is (= [:attributes] (mapv :kind (credric/history tenant membership))))
     (with-open [connection (turso/connect *tenant-file*)]
-      (is (empty? (turso/query! connection ["SELECT target_ref FROM metadata_target"]))))
+      (is (empty? (turso/query! connection ["SELECT target_ref FROM reference"]))))
     (is (= {:allowed false} (credric/check another-tenant query)))
     (is (= {:allowed false} (credric/check tenant (assoc query :principal other-aya))))
     (is (:changed? (credric/write! tenant actor (command :delete membership "remove"))))
@@ -340,7 +340,7 @@
                (reachable-addresses connection ancestors-cte report)))
         (is (= #{(object-address aya)}
                (reachable-addresses connection members-cte finance)))
-        (is (empty? (turso/query! connection ["SELECT target_ref FROM metadata_target"])))
+        (is (empty? (turso/query! connection ["SELECT target_ref FROM reference"])))
         (is (= {:allowed true} (credric/check tenant query))))
       (testing "revoking one parent edge or membership removes the inherited path"
         (is (:changed? (credric/write! tenant actor (command :delete folder-parent "remove-parent"))))

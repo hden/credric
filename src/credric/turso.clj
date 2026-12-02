@@ -269,7 +269,7 @@
 
 (defn- metadata-storage [kind]
   (case kind
-    (:tenant :resource :principal) {:atom :metadata_target :property :metadata_target_property}
+    (:tenant :resource :principal) {:atom :reference :property :reference_property}
     :relationship {:atom :relationship :property :relationship_property}
     (:authorization-model :role :permission)
     {:atom :authorization_model :property :authorization_model_property}))
@@ -285,14 +285,14 @@
     :permission (contains? (:permissions definition) [object-kind-key key])
     true))
 
-(defn- metadata-target-key [{:keys [kind ref]}]
+(defn- reference-key [{:keys [kind ref]}]
   {:target_kind (name kind) :target_ref (encode-reference ref)})
 
 (defn- metadata-address
   [query! model-id {:keys [kind relationship] :as target}]
   (let [{:keys [atom property]} (metadata-storage kind)
         atom-key (case kind
-                   (:tenant :resource :principal) (metadata-target-key target)
+                   (:tenant :resource :principal) (reference-key target)
                    :relationship (tuple-fields model-id relationship)
                    {:id model-id})
         head (when atom-key (find-one query! atom (row-matches atom-key)))
@@ -426,15 +426,15 @@
 (defn- register-reference! [{:keys [query! execute!]} {:keys [target] :as command}]
   (let [key-fields (request-key command)
         {:keys [kind ref]} target
-        address (metadata-target-key target)
+        address (reference-key target)
         intent {"operation" "register-reference" "target" [(name kind) (encode-reference ref)]}]
     (if-let [prior (find-one query! :transaction (row-matches key-fields))]
       (metadata-replay prior intent)
-      (let [new? (nil? (find-one query! :metadata_target (row-matches address)))
+      (let [new? (nil? (find-one query! :reference (row-matches address)))
             transaction (metadata-transaction key-fields intent new?)]
         (insert! execute! :transaction transaction)
         (when new?
-          (store-metadata! execute! {:atom :metadata_target :property :metadata_target_property
+          (store-metadata! execute! {:atom :reference :property :reference_property
                                      :atom-key address :owner-fields address}
                            {} transaction))
         (metadata-result transaction)))))

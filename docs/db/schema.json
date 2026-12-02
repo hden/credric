@@ -251,9 +251,9 @@
       "def": "CREATE TABLE authorization_model_tombstone (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id))"
     },
     {
-      "name": "metadata_target",
+      "name": "reference",
       "type": "table",
-      "comment": "Current metadata pointer for the database itself or an explicitly registered weak reference.",
+      "comment": "A registered weak reference or the database reference, with a pointer to its current property.",
       "columns": [
         {
           "name": "current_property_id",
@@ -274,9 +274,9 @@
       ],
       "indexes": [
         {
-          "name": "sqlite_autoindex_metadata_target_1",
+          "name": "sqlite_autoindex_reference_1",
           "def": "PRIMARY KEY (target_kind, target_ref)",
-          "table": "metadata_target",
+          "table": "reference",
           "columns": [
             "target_kind",
             "target_ref"
@@ -288,7 +288,7 @@
           "name": "-",
           "type": "CHECK",
           "def": "CHECK (target_kind IN ('tenant', 'resource', 'principal'))",
-          "table": "metadata_target",
+          "table": "reference",
           "columns": [
             "target_kind"
           ]
@@ -297,7 +297,7 @@
           "name": "-",
           "type": "CHECK",
           "def": "CHECK ((target_kind = 'tenant') = (target_ref = ''))",
-          "table": "metadata_target",
+          "table": "reference",
           "columns": [
             "target_kind",
             "target_ref"
@@ -306,9 +306,9 @@
         {
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (target_kind, target_ref, current_property_id) REFERENCES metadata_target_property (target_kind, target_ref, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "metadata_target",
-          "referenced_table": "metadata_target_property",
+          "def": "FOREIGN KEY (target_kind, target_ref, current_property_id) REFERENCES reference_property (target_kind, target_ref, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "reference",
+          "referenced_table": "reference_property",
           "columns": [
             "target_kind",
             "target_ref",
@@ -321,22 +321,22 @@
           ]
         },
         {
-          "name": "sqlite_autoindex_metadata_target_1",
+          "name": "sqlite_autoindex_reference_1",
           "type": "PRIMARY KEY",
           "def": "PRIMARY KEY (target_kind, target_ref)",
-          "table": "metadata_target",
+          "table": "reference",
           "columns": [
             "target_kind",
             "target_ref"
           ]
         }
       ],
-      "def": "CREATE TABLE metadata_target (target_kind TEXT NOT NULL CHECK (target_kind IN ('tenant', 'resource', 'principal')), target_ref TEXT NOT NULL, current_property_id TEXT, CHECK ((target_kind = 'tenant') = (target_ref = '')), PRIMARY KEY (target_kind, target_ref), FOREIGN KEY (target_kind, target_ref, current_property_id) REFERENCES metadata_target_property (target_kind, target_ref, id))"
+      "def": "CREATE TABLE reference (target_kind TEXT NOT NULL CHECK (target_kind IN ('tenant', 'resource', 'principal')), target_ref TEXT NOT NULL, current_property_id TEXT, CHECK ((target_kind = 'tenant') = (target_ref = '')), PRIMARY KEY (target_kind, target_ref), FOREIGN KEY (target_kind, target_ref, current_property_id) REFERENCES reference_property (target_kind, target_ref, id))"
     },
     {
-      "name": "metadata_target_property",
+      "name": "reference_property",
       "type": "table",
-      "comment": "Immutable scoped metadata for a metadata target.",
+      "comment": "Immutable snapshot of a reference’s scoped properties.",
       "columns": [
         {
           "name": "created_at",
@@ -371,17 +371,17 @@
       ],
       "indexes": [
         {
-          "name": "sqlite_autoindex_metadata_target_property_1",
+          "name": "sqlite_autoindex_reference_property_1",
           "def": "PRIMARY KEY (id)",
-          "table": "metadata_target_property",
+          "table": "reference_property",
           "columns": [
             "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_metadata_target_property_2",
+          "name": "sqlite_autoindex_reference_property_2",
           "def": "UNIQUE (target_kind, target_ref, id)",
-          "table": "metadata_target_property",
+          "table": "reference_property",
           "columns": [
             "target_kind",
             "target_ref",
@@ -394,7 +394,7 @@
           "name": "-",
           "type": "CHECK",
           "def": "CHECK (json_valid(metadata_json))",
-          "table": "metadata_target_property",
+          "table": "reference_property",
           "columns": [
             "metadata_json"
           ]
@@ -402,9 +402,9 @@
         {
           "name": "- (Foreign key ID: 0)",
           "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (target_kind, target_ref) REFERENCES metadata_target (target_kind, target_ref) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "metadata_target_property",
-          "referenced_table": "metadata_target",
+          "def": "FOREIGN KEY (target_kind, target_ref) REFERENCES reference (target_kind, target_ref) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "reference_property",
+          "referenced_table": "reference",
           "columns": [
             "target_kind",
             "target_ref"
@@ -418,7 +418,7 @@
           "name": "- (Foreign key ID: 1)",
           "type": "FOREIGN KEY",
           "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "metadata_target_property",
+          "table": "reference_property",
           "referenced_table": "transaction",
           "columns": [
             "created_by_transaction_id"
@@ -428,19 +428,19 @@
           ]
         },
         {
-          "name": "sqlite_autoindex_metadata_target_property_1",
+          "name": "sqlite_autoindex_reference_property_1",
           "type": "PRIMARY KEY",
           "def": "PRIMARY KEY (id)",
-          "table": "metadata_target_property",
+          "table": "reference_property",
           "columns": [
             "id"
           ]
         },
         {
-          "name": "sqlite_autoindex_metadata_target_property_2",
+          "name": "sqlite_autoindex_reference_property_2",
           "type": "UNIQUE",
           "def": "UNIQUE (target_kind, target_ref, id)",
-          "table": "metadata_target_property",
+          "table": "reference_property",
           "columns": [
             "target_kind",
             "target_ref",
@@ -448,7 +448,7 @@
           ]
         }
       ],
-      "def": "CREATE TABLE metadata_target_property (id TEXT PRIMARY KEY NOT NULL, target_kind TEXT NOT NULL, target_ref TEXT NOT NULL, metadata_json TEXT NOT NULL CHECK (json_valid(metadata_json)), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (target_kind, target_ref, id), FOREIGN KEY (target_kind, target_ref) REFERENCES metadata_target (target_kind, target_ref))"
+      "def": "CREATE TABLE reference_property (id TEXT PRIMARY KEY NOT NULL, target_kind TEXT NOT NULL, target_ref TEXT NOT NULL, metadata_json TEXT NOT NULL CHECK (json_valid(metadata_json)), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (target_kind, target_ref, id), FOREIGN KEY (target_kind, target_ref) REFERENCES reference (target_kind, target_ref))"
     },
     {
       "name": "relationship",
@@ -1123,39 +1123,39 @@
       "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "metadata_target",
+      "table": "reference",
       "columns": [
         "target_kind",
         "target_ref",
         "current_property_id"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "metadata_target_property",
+      "parent_table": "reference_property",
       "parent_columns": [
         "target_kind",
         "target_ref",
         "id"
       ],
       "parent_cardinality": "zero_or_one",
-      "def": "FOREIGN KEY (target_kind, target_ref, current_property_id) REFERENCES metadata_target_property (target_kind, target_ref, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (target_kind, target_ref, current_property_id) REFERENCES reference_property (target_kind, target_ref, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "metadata_target_property",
+      "table": "reference_property",
       "columns": [
         "target_kind",
         "target_ref"
       ],
       "cardinality": "zero_or_more",
-      "parent_table": "metadata_target",
+      "parent_table": "reference",
       "parent_columns": [
         "target_kind",
         "target_ref"
       ],
       "parent_cardinality": "exactly_one",
-      "def": "FOREIGN KEY (target_kind, target_ref) REFERENCES metadata_target (target_kind, target_ref) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+      "def": "FOREIGN KEY (target_kind, target_ref) REFERENCES reference (target_kind, target_ref) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     },
     {
-      "table": "metadata_target_property",
+      "table": "reference_property",
       "columns": [
         "created_by_transaction_id"
       ],

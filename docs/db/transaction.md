@@ -21,7 +21,7 @@ CREATE TABLE "transaction" (id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NU
 | changed | INTEGER |  | false |  |  |  |
 | client_ref | TEXT | '' | false |  |  | JSON tuple of client kind, authority, and ID, or the empty string. |
 | created_at | TEXT |  | false |  |  |  |
-| id | TEXT |  | false | [authorization_model_property](authorization_model_property.md) [authorization_model_tombstone](authorization_model_tombstone.md) [metadata_target_property](metadata_target_property.md) [relationship_property](relationship_property.md) [relationship_tombstone](relationship_tombstone.md) |  |  |
+| id | TEXT |  | false | [authorization_model_property](authorization_model_property.md) [authorization_model_tombstone](authorization_model_tombstone.md) [reference_property](reference_property.md) [relationship_property](relationship_property.md) [relationship_tombstone](relationship_tombstone.md) |  |  |
 | idempotency_key | TEXT |  | true |  |  |  |
 | intent_json | TEXT |  | true |  |  | Normalized command used to compare retries. |
 | result_relationship_property_id | TEXT |  | true |  | [relationship_property](relationship_property.md) |  |
@@ -51,7 +51,7 @@ erDiagram
 
 "authorization_model_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "authorization_model_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"metadata_target_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"reference_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "transaction" }o--o| "relationship_property" : "FOREIGN KEY (result_relationship_property_id) REFERENCES relationship_property (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
@@ -80,7 +80,7 @@ erDiagram
   TEXT created_by_transaction_id FK
   TEXT id PK
 }
-"metadata_target_property" {
+"reference_property" {
   TEXT created_at
   TEXT created_by_transaction_id FK
   TEXT id PK
