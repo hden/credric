@@ -117,4 +117,4 @@ Install the tools used by [CI](.github/workflows/check.yml). CI caches Maven dep
 | `bb erd` | Apply the packaged migrations to a fresh Turso database and regenerate the [database docs](docs/db/README.md) with tbls. |
 | `bb check` | Run model checks, Clojure tests, lint, and the database docs drift check. |
 
-Commit the regenerated `docs/db` directory along with schema changes. It includes the ERD, table documentation, and schema JSON. After Turso checkpoints and closes the temporary DB, tbls reads its SQLite-compatible file in read-only mode. Table and column descriptions come from [tbls configuration](.tbls.yml). CI compares the whole generated directory with the submitted files.
+Commit the regenerated `docs/db` directory along with schema changes. It includes the ERD, table documentation, and schema JSON. After Turso checkpoints and closes the temporary DB, tbls reads its SQLite-compatible file in read-only mode. Table and column descriptions come from [tbls configuration](.tbls.yml). CI compares the whole generated directory with the submitted files and reports missing, changed, and unexpected paths.
