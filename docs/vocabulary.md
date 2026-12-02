@@ -1,28 +1,41 @@
 # Credric vocabulary
 
-## Display names, identifiers, and references
+Use Zanzibar for the relationship graph, SpiceDB for the distinction between a stored relation and a computed permission, and OIDC for end-user identity. Looker is a reference for the user-facing idea of assigning roles to users and groups. A Looker role pairs a permission set with a model set. Credric applications define how their role assignments contribute to permissions.
+
+- [Zanzibar paper, sections 2.1 and 2.3](https://www.usenix.org/system/files/atc19-pang.pdf)
+- [SpiceDB schema language](https://authzed.com/docs/spicedb/concepts/schema)
+- [OIDC Core, claim stability and uniqueness](https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability)
+- [Looker access control, roles](https://docs.cloud.google.com/looker/docs/access-control-and-permission-management#roles)
+
+## Authorization
 
 | Term | Meaning | Example |
 |---|---|---|
-| Display name | Text for a person. It may contain spaces or punctuation, and multiple entities may share it. Changing it leaves the entity's identity intact. | `月次レポートの編集者` |
-| Identifier (ID) | A value a machine uses for equality or lookup. State who assigns it and where it is unique. | Credric issues a monotonic ULID for a grant. |
-| Qualified key | A key in the form `namespace/local-id` for a declaration in the authorization rules. The Souther primitive is `QualifiedId`. | `docs/editor` identifies a role, and `docs/report` identifies a resource type. |
-| External ID | The opaque identifier an external authority assigns to an instance. Credric preserves its code points. | `42` |
-| External reference | The authority and external ID together. A typed reference also carries the applicable resource or principal type ID. | `reports.example` + `42` identifies one report of type `docs/report`. OIDC uses issuer + subject. |
-| Alias | An external reference recorded as an alternate identifier on an entity. An entity can have zero or more aliases. | A report can record both `legacy-reports.example` + `R-42` and `billing.example` + `AR-31`. |
+| Object | A node in the authorization graph. A resource is an object on which an application checks an action. A group is an object that can provide a subject set. | A document, its parent folder, or the finance group |
+| Principal | An identity evaluated in a check or used as a direct subject. | A user or service account |
+| Subject | A direct reference or a subject set. A subject set refers to an object and one of its relations. | Aya, or `finance#member` |
+| Relation | A named link declared for an object kind. Its declaration constrains the permitted subjects. | `docs/parent`, `docs/member`, or `docs/editor` |
+| Relationship | One stored fact of the form `object#relation@subject`. | `report-42#parent@monthly` |
+| Role | An assignable relation used to express a responsibility on a resource. | `docs/editor` |
+| Grant | A relationship that assigns a role on a resource to its subject. | `monthly#editor@finance#member` |
+| Permission | An action checked against a resource. Its rule derives eligibility from relationships. | `docs/edit`, derived from editors on the folder |
+| Authorization model | The declarations that give the graph meaning, including object kinds, relations, and permission rules. | A rule that lets a report inherit edit access through `docs/parent` |
 
-Use `display_name` for human-readable text, `id` for a stored identity, `*_id` for a row reference, `*_key` for a declared key, and `*_ref` for an external reference. A property key used in lookup is a machine key. A namespace belongs to the declaration's identifier. An authority qualifies an external instance's identifier.
+Parent links and group memberships are relationships. Applications declare which links a permission follows. A namespace qualifies keys such as the relation `docs/editor` or the metadata key `billing/cost-center`. An object kind, such as `docs/report`, classifies graph nodes. A tenant selects a database. Each has a distinct purpose.
 
-An alias belongs to the entity's properties. An alias filter may return multiple matches. The same external ID can appear in multiple entities' aliases. The core evaluates authorization on the entity's primary reference.
+## Identity and references
 
-## Authorization rules
+| Term | Meaning |
+|---|---|
+| Display name | Human-readable text that can change independently of identity. |
+| ID | A machine-assigned identity. New Credric records use monotonic ULIDs. |
+| Qualified key | A declaration key in the form `namespace/local-key`. The Souther primitive for it is `QualifiedId`. |
+| External reference | An authority and its opaque external ID, qualified by an object kind when used in the graph. OIDC end-user identity uses the verified issuer and subject together. |
+| Weak reference | An external reference usable in relationship writes and queries without a local registration. The external system determines existence and the guarantees of its IDs. |
+| Alias | An alternate external reference recorded as a property. A filter can return multiple matches for the same alias. |
 
-The SQL table `authorization_model` identifies an independently versioned set of authorization rules in a tenant. Its property record contains the relation declarations and permission expressions. The atom selects the active property. For example, the rules can declare that `docs/report` accepts a direct user on `docs/editor` and that editors can perform `docs/edit`. A relationship separately says that Aya is an editor of report 42.
+Use `display_name` for display text, `id` for stored identity, `*_id` for a row reference, `*_key` for a declared key, and `*_ref` for an external reference.
 
-**Authorization policy** is the set of rules stored in an authorization model property. A relationship property records the specific policy that admitted it when that information is available.
+## Metadata registration
 
-## Metadata
-
-Metadata is a property of its target. An API can attach a label to a principal, resource, role, relationship, or tenant. The `system`, `user`, and `app` scopes identify who controls a value. The key identifies which property is set, and the value can be versioned or removed.
-
-Metadata on a Credric-owned target belongs to its property snapshot. Register a resource or principal reference to attach metadata. The reference remains usable for authorization and relationship queries without registration. See [database design](database-design.md).
+Registration explicitly makes a weak reference addressable for metadata. A registered reference remains a weak reference. Metadata values belong to their target and have a `system`, `user`, or `app` scope. Database-level metadata belongs to the tenant database. The physical schema shares storage for these two attachment cases. See [database design](database-design.md).
