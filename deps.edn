@@ -4,7 +4,10 @@
   org.clojure/clojure {:mvn/version "1.12.3"}
   tech.turso/turso {:mvn/version "0.8.3"}}
  :aliases
- {:test
+ {:check
+  {:extra-deps {io.github.athos/clj-check {:git/tag "0.1.0" :git/sha "0ca84df"}}
+   :main-opts ["-m" "clj-check.check"]}
+  :test
   {:extra-paths ["test" "dev"]
    :extra-deps {lambdaisland/kaocha {:mvn/version "1.91.1392"}}
    :jvm-opts ["--enable-native-access=ALL-UNNAMED"]

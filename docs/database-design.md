@@ -19,4 +19,4 @@ The lint run used by CI and the Git hooks checks those signatures and flags JDBC
 
 Kaocha checks the Turso query plan for every read through the tenant fixture. Table and full-index scans fail. Recursive work-table scans are allowed. Use a query budget on operations that process multiple rows. The hierarchy lookups each have a budget of one read.
 
-`bb check` runs the database tests and checks for ERD drift. The toolchain is JDK 25, Clojure CLI, Babashka, and tbls 1.97.0.
+`bb check` compiles `src` with clj-check, runs the database tests, and checks for ERD drift. `bb compile-check` runs the compile check on its own. The toolchain is JDK 25, Clojure CLI, Babashka, and tbls 1.97.0.

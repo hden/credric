@@ -58,8 +58,9 @@
 (defn execute! [^TenantConnection connection {:keys [statement]}]
   (sql-call :execute
     (fn []
-      (let [[sql & parameters] (format-statement statement)]
-        (with-open [prepared (.prepareStatement (.-jdbc connection) sql)]
+      (let [[sql & parameters] (format-statement statement)
+            ^Connection jdbc   (.-jdbc connection)]
+        (with-open [prepared (.prepareStatement jdbc sql)]
           (bind! prepared parameters)
           (.execute prepared))))))
 
@@ -76,7 +77,7 @@
                   (recur (conj rows (into {}
                                       (for [index (range 1 (inc (.getColumnCount columns)))]
                                         [(keyword (str/replace (.getColumnLabel columns index) "_" "-"))
-                                         (.getObject result index)]))))
+                                         (.getObject result (int index))]))))
                   rows)))))))))
 
 (defn query [^TenantConnection connection {:keys [statement worktable]}]
@@ -92,9 +93,9 @@
 (defn with-connection
   "Open an exclusively owned tenant connection for the duration of run."
   [{:keys [database-file inspect-query run]}]
-  (with-open [connection (->TenantConnection
-                           (sql-call :connect #(DriverManager/getConnection (str "jdbc:turso:" database-file)))
-                           inspect-query)]
+  (with-open [^TenantConnection connection (->TenantConnection
+                                             (sql-call :connect #(DriverManager/getConnection (str "jdbc:turso:" database-file)))
+                                             inspect-query)]
     (execute! connection {:statement {:raw "PRAGMA foreign_keys = ON"}})
     (run connection)))
 
