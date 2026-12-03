@@ -75,3 +75,68 @@
       (find-metadata (assoc (select-keys input [:kind :scope :property-kind :value])
                        :owner owner :key key-id))
       (domain/anomaly :incorrect :invalid-metadata-query "A target kind, controlled scope, property kind and key are required."))))
+
+(defn current-model
+  "Read the active authorization model and its property ID."
+  [{:keys [current-model]}]
+  (let [{:keys [id definition]} (current-model)]
+    {:property-id id :model definition}))
+
+(defn preview-model
+  "Evaluate supplied checks against the current and candidate models on one snapshot."
+  [{:keys [snapshot]} {:keys [model checks] :or {checks []}}]
+  (if-let [error (policy/model-error model)]
+    error
+    (let [parsed (when (sequential? checks)
+                   (mapv #(domain/parse-check souther/valid-identifier? %) checks))]
+      (if (and parsed (not-any? :cognitect.anomalies/category parsed))
+        (let [{active :model :keys [property-id relationships]} (snapshot)]
+          (or (policy/compatibility-error model relationships souther/admits-relationship?)
+              (let [before (policy/evaluator active relationships)
+                    after (policy/evaluator model relationships)]
+                {:property-id property-id
+                 :checks (mapv (fn [query] {:check query :before (before query) :after (after query)}) parsed)})))
+        (domain/anomaly :incorrect :invalid-check "Model preview requires valid check inputs.")))))
+
+(defn publish-model!
+  "Publish a model if its declarations admit the current relationships. The host authorizes the caller."
+  [{:keys [publish-model!]} context {:keys [model expected-property-id] :as input}]
+  (if-let [caller (write/caller souther/valid-identifier? context input)]
+    (if (write/property-id? expected-property-id)
+      (or (policy/model-error model)
+          (publish-model! (assoc caller :model model :expected-property-id expected-property-id)
+                          #(policy/compatibility-error model % souther/admits-relationship?)))
+      (domain/anomaly :incorrect :invalid-model-write "Publishing requires the expected model property ULID."))
+    (domain/anomaly :incorrect :invalid-model-write "Publishing requires a caller and an idempotency key.")))
+
+(defn read-relationships
+  "Read active stored relationships matching optional target, subject and relation filters."
+  [{:keys [read-relationships]} filters]
+  (let [parsers {:target #(domain/parse-ref souther/valid-identifier? %)
+                 :subject #(domain/parse-ref souther/valid-identifier? %)
+                 :relation domain/qualified-id
+                 :subject-relation domain/qualified-id}
+        parsed (when (and (map? filters) (every? parsers (keys filters)))
+                 (reduce-kv (fn [result key value]
+                              (if (and (= :subject-relation key) (nil? value))
+                                (assoc result key nil)
+                                (if-let [parsed-value ((parsers key) value)]
+                                  (assoc result key parsed-value)
+                                  (reduced nil))))
+                            {} filters))]
+    (if parsed
+      (read-relationships parsed)
+      (domain/anomaly :incorrect :invalid-relationship-filter "Supply valid relationship filters."))))
+
+(defn filter-resources
+  "Filter the host application's candidate resource references by permission."
+  [{:keys [snapshot]} {:keys [principal permission candidates]}]
+  (let [principal (domain/parse-ref souther/valid-identifier? principal)
+        permission (domain/qualified-id permission)
+        candidates (when (sequential? candidates)
+                     (mapv #(domain/parse-ref souther/valid-identifier? %) candidates))]
+    (if (and principal permission candidates (every? some? candidates))
+      (let [{:keys [model relationships]} (snapshot)
+            allowed? (policy/evaluator model relationships)]
+        (filterv #(allowed? {:principal principal :permission permission :resource %}) candidates))
+      (domain/anomaly :incorrect :invalid-resource-filter "Filtering requires a principal, permission and candidate resources."))))

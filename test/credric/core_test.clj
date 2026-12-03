@@ -95,19 +95,23 @@
           first-result (credric/write! tenant actor put)
           property-id (:property-id first-result)
           noop (assoc (command :put grant "already-present") :expected-property-id property-id)
+          regrant (command :put grant "regrant")
           revoked (command :delete grant "revoke")]
       (is (:changed? first-result))
       (is (re-matches #"[0-7][0-9A-HJKMNP-TV-Z]{25}" (:transaction-id first-result)))
       (is (re-matches #"[0-7][0-9A-HJKMNP-TV-Z]{25}" property-id))
       (is (= {:changed? false :property-id property-id} (credric/write! tenant actor noop)))
+      (is (= {:changed? false :property-id property-id} (credric/write! tenant actor regrant)))
       (is (= :credric.error/property-mismatch
              (:credric.error/code (credric/write! tenant actor (assoc put :idempotency-key "present-stale")))))
       (is (= {:changed? true :property-id nil}
              (dissoc (credric/write! tenant actor (assoc revoked :expected-property-id property-id))
                      :transaction-id)))
       (is (= (assoc first-result :replayed? true) (credric/write! tenant actor put)))
-      (is (= {:changed? false :property-id property-id :replayed? true}
-             (credric/write! tenant actor noop)))
+      (is (= :credric.error/property-mismatch
+             (:credric.error/code (credric/write! tenant actor noop))))
+      (with-open [connection (turso/connect *tenant-file*)]
+        (is (empty? (turso/query! connection ["SELECT id FROM \"transaction\" WHERE idempotency_key = 'already-present'"]))))
       (is (= :credric.error/idempotency-key-reused
              (:credric.error/code (credric/write! tenant actor (assoc put :operation :delete)))))
       (is (= :credric.error/property-mismatch
@@ -119,7 +123,7 @@
         (is (every? #(re-matches #"[0-7][0-9A-HJKMNP-TV-Z]{25}" (:id %)) history))
         (is (every? #(not= (:id %) (:transaction-id %)) history))
         (is (= [aya aya] (mapv #(get-in % [:transaction :actor]) history))))
-      (is (:changed? (credric/write! tenant actor (assoc put :idempotency-key "regrant")))))))
+      (is (:changed? (credric/write! tenant actor regrant))))))
 
 (deftest cycle-and-input-errors
   (with-open [tenant (open-tenant)]
@@ -245,9 +249,13 @@
       (let [external-outcome (write-on tenant external "annotate-report")]
         (is (:changed? external-outcome))
         (is (= (assoc external-outcome :replayed? true)
-               (write-on tenant external "annotate-report"))))
+               (write-on tenant external "annotate-report")))
+        (is (= {:changed? false} (write-on tenant external "annotation-noop"))))
       (is (= [external] (credric/list-metadata tenant app (assoc filter-spec :kind :resource))))
       (is (empty? (credric/list-metadata tenant other-app (assoc filter-spec :kind :resource))))
+      (with-open [connection (turso/connect *tenant-file*)]
+        (is (empty? (turso/query! connection ["SELECT id FROM \"transaction\"
+                                              WHERE idempotency_key IN ('already-registered', 'annotation-noop')"]))))
       (is (= :credric.error/metadata-target-not-found
              (:credric.error/code (write-on tenant relationship "missing-rel"))))
       (let [grant-result (credric/write! tenant actor (command :put membership "member"))
@@ -351,3 +359,65 @@
         (is (:changed? (credric/write! tenant actor (command :delete member "remove-member"))))
         (is (empty? (reachable-addresses connection members-cte finance)))
         (is (= {:allowed false} (credric/check tenant query)))))))
+
+(deftest model-preview-and-publication-are-checked-against-live-relationships
+  (let [without-inheritance (assoc-in model [:permissions [:docs/report :docs/edit]] {})
+        incompatible (assoc-in model [:relations [:docs/folder :docs/editor]] #{[:id/user nil]})
+        invalid (assoc-in model [:permissions [:docs/report :docs/edit]] {:direct #{:docs/missing}})
+        input {:idempotency-key "publish" :model without-inheritance}
+        role {:kind :role :object-kind-key :docs/folder :key :docs/editor}
+        published
+        (with-open [tenant (open-tenant)
+                    connection (turso/connect *tenant-file*)]
+          (doseq [[key tuple] [["member" membership] ["grant" grant] ["parent" parent]]]
+            (is (:changed? (credric/write! tenant actor (command :put tuple key)))))
+          (is (:changed? (credric/patch-metadata! tenant actor
+                                                  {:target role :scope :user :property-kind :label
+                                                   :set {:docs/label "Editor"} :idempotency-key "label-role"})))
+          (let [current (:property-id (credric/current-model tenant))
+                grant-model (:guarded-by-property-id (first (credric/history tenant grant)))
+                request (assoc input :expected-property-id current)
+                rows #(turso/query! connection ["SELECT COUNT(*) AS n FROM \"transaction\""])
+                initial-rows (rows)]
+            (is (= {:property-id current
+                    :checks [{:check query :before true :after false}]}
+                   (credric/preview-model tenant (assoc input :checks [query]))))
+            (is (= :credric.error/invalid-model
+                   (:credric.error/code (credric/publish-model! tenant actor (assoc request :model invalid)))))
+            (is (= :credric.error/incompatible-model
+                   (:credric.error/code (credric/publish-model! tenant actor (assoc request :model incompatible)))))
+            (is (= {:changed? false :property-id current}
+                   (credric/publish-model! tenant actor (assoc request :model model))))
+            (is (= initial-rows (rows)))
+            (is (= {:allowed true} (credric/check tenant query)))
+            (let [result (credric/publish-model! tenant actor request)]
+              (is (:changed? result))
+              (is (= (inc (:n (first initial-rows))) (:n (first (rows)))))
+              (is (= grant-model (:guarded-by-property-id (first (credric/history tenant grant)))))
+              (is (= :credric.error/property-mismatch
+                     (:credric.error/code (credric/publish-model! tenant actor
+                                            (assoc request :idempotency-key "stale")))))
+              [request result])))]
+    (with-open [tenant (open-tenant)]
+      (let [[request result] published]
+        (is (= without-inheritance (:model (credric/current-model tenant))))
+        (is (= "Editor" (get-in (credric/get-metadata tenant actor {:target role :scope :user})
+                                [:metadata :label :docs/label])))
+        (is (= {:allowed false} (credric/check tenant query)))
+        (is (= (assoc result :replayed? true) (credric/publish-model! tenant actor request)))))))
+
+(deftest stored-relationship-filters-and-permission-filtering
+  (with-open [tenant (open-tenant)]
+    (doseq [[key tuple] [["member" membership] ["grant" grant] ["parent" parent]]]
+      (is (:changed? (credric/write! tenant actor (command :put tuple key)))))
+    (is (= [grant] (credric/read-relationships tenant {:target folder :subject finance
+                                                       :subject-relation :docs/member})))
+    (is (= [(assoc membership :subject-relation nil)]
+           (credric/read-relationships tenant {:subject aya :subject-relation nil})))
+    (is (empty? (credric/read-relationships tenant {:subject other-aya})))
+    (let [lookup {:principal aya :permission :docs/edit
+                  :candidates [report (assoc report :id "unrelated")]}]
+      (is (= [report] (credric/filter-resources tenant lookup)))
+      (is (:changed? (credric/write! tenant actor (command :delete membership "remove-member"))))
+      (is (empty? (credric/filter-resources tenant lookup)))
+      (is (= [grant] (credric/read-relationships tenant {:target folder}))))))

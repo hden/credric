@@ -5,8 +5,6 @@ CREATE TABLE "transaction" (
     client_ref TEXT NOT NULL DEFAULT '',
     idempotency_key TEXT,
     intent_json TEXT CHECK (intent_json IS NULL OR json_valid(intent_json)),
-    changed INTEGER NOT NULL CHECK (changed IN (0, 1)),
-    result_relationship_property_id TEXT REFERENCES relationship_property (id),
     CHECK ((idempotency_key IS NULL) = (intent_json IS NULL)),
     UNIQUE (actor_ref, client_ref, idempotency_key)
 );

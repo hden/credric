@@ -21,7 +21,7 @@ CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_i
 | created_at | TEXT |  | false |  |  |  |
 | created_by_transaction_id | TEXT |  | false |  | [transaction](transaction.md) |  |
 | guarded_by_property_id | TEXT |  | false |  | [authorization_model_property](authorization_model_property.md) | Exact policy property that admitted the grant. |
-| id | TEXT |  | false | [relationship](relationship.md) [transaction](transaction.md) |  |  |
+| id | TEXT |  | false | [relationship](relationship.md) |  |  |
 | metadata_json | TEXT | '[]' | false |  |  |  |
 | relationship_id | TEXT |  | false | [relationship](relationship.md) | [relationship](relationship.md) |  |
 
@@ -53,7 +53,6 @@ erDiagram
 "relationship_property" }o--|| "relationship" : "FOREIGN KEY (relationship_id, authorization_model_id) REFERENCES relationship (id, authorization_model_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship" }o--o| "relationship_property" : "FOREIGN KEY (id, current_property_id) REFERENCES relationship_property (relationship_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"transaction" }o--o| "relationship_property" : "FOREIGN KEY (result_relationship_property_id) REFERENCES relationship_property (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
 "relationship_property" {
   TEXT authorization_model_id FK
@@ -86,13 +85,11 @@ erDiagram
 }
 "transaction" {
   TEXT actor_ref
-  INTEGER changed
   TEXT client_ref
   TEXT created_at
   TEXT id PK
   TEXT idempotency_key
   TEXT intent_json
-  TEXT result_relationship_property_id FK
 }
 ```
 

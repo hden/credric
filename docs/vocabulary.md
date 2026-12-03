@@ -39,3 +39,8 @@ Use `display_name` for display text, `id` for stored identity, `*_id` for a row 
 ## Metadata registration
 
 Registration explicitly makes a weak reference addressable for metadata. A registered reference remains a weak reference. Metadata values belong to their target and have a `system`, `user`, or `app` scope. Database-level metadata belongs to the tenant database. The physical schema shares storage for these two attachment cases. See [database design](database-design.md).
+
+
+## Time
+
+`history` shows changes and their transactions. An `as-of` query would evaluate a past snapshot. A `since` query would read changes after a boundary. See [Datomic database filters](https://docs.datomic.com/reference/filters.html).

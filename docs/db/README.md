@@ -13,7 +13,7 @@
 | [relationship_property](relationship_property.md) | 7 | Immutable granted state, including scoped metadata. | table |
 | [relationship_tombstone](relationship_tombstone.md) | 4 | Immutable revocation event. | table |
 | [schema_migration](schema_migration.md) | 3 |  | table |
-| [transaction](transaction.md) | 8 | Accepted write, including successful no-ops, with caller and replay context. | table |
+| [transaction](transaction.md) | 6 | Committed state change with caller and replay context. | table |
 
 ## Relations
 
@@ -35,7 +35,6 @@ erDiagram
 "relationship_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_tombstone" }o--|| "relationship" : "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"transaction" }o--o| "relationship_property" : "FOREIGN KEY (result_relationship_property_id) REFERENCES relationship_property (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
 "authorization_model" {
   TEXT created_at
@@ -103,13 +102,11 @@ erDiagram
 }
 "transaction" {
   TEXT actor_ref
-  INTEGER changed
   TEXT client_ref
   TEXT created_at
   TEXT id PK
   TEXT idempotency_key
   TEXT intent_json
-  TEXT result_relationship_property_id FK
 }
 ```
 

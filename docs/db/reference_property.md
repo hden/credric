@@ -60,13 +60,11 @@ erDiagram
 }
 "transaction" {
   TEXT actor_ref
-  INTEGER changed
   TEXT client_ref
   TEXT created_at
   TEXT id PK
   TEXT idempotency_key
   TEXT intent_json
-  TEXT result_relationship_property_id FK
 }
 "reference" {
   TEXT current_property_id FK

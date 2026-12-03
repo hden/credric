@@ -29,7 +29,7 @@ comments:
   - table: relationship_tombstone
     tableComment: Immutable revocation event.
   - table: transaction
-    tableComment: Accepted write, including successful no-ops, with caller and replay context.
+    tableComment: Committed state change with caller and replay context.
     columnComments:
       intent_json: Normalized command used to compare retries.
       actor_ref: JSON tuple of caller kind, authority, and ID.

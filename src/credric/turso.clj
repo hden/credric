@@ -5,6 +5,7 @@
    [credric.id :as id]
    [credric.metadata :as metadata]
    [credric.migrations :as migrations]
+   [credric.policy :as policy]
    [credric.write :as write]
    [honey.sql :as sql])
   (:import
@@ -75,12 +76,12 @@
 
 (defn- encode-model [{:keys [relations permissions]}]
   (json/write-str
-    {:relations (for [[[object relation] subjects] relations]
+    {:relations (for [[[object relation] subjects] (sort-by (comp vec key) relations)]
                   [(qualified-text object) (qualified-text relation)
-                   (mapv #(mapv qualified-text %) subjects)])
-     :permissions (for [[[object permission] rules] permissions]
+                   (mapv #(mapv qualified-text %) (sort-by vec subjects))])
+     :permissions (for [[[object permission] rules] (sort-by (comp vec key) permissions)]
                     [(qualified-text object) (qualified-text permission)
-                     (update-vals rules #(mapv qualified-text %))])}))
+                     (update-vals rules #(mapv qualified-text (sort %)))])}))
 
 (defn- decode-model [text]
   (let [{:keys [relations permissions]} (json/read-str text :key-fn keyword)]
@@ -123,7 +124,7 @@
         property-id (id/new-id)
         audit {:created_at created-at :created_by_transaction_id transaction-id}]
     (insert! execute! :transaction
-             {:id transaction-id :created_at created-at :changed 1
+             {:id transaction-id :created_at created-at
               :actor_ref (encode-reference {:type :credric.system/service
                                             :authority "credric" :id "bootstrap"})
               :client_ref ""})
@@ -137,6 +138,9 @@
     model-id))
 
 (defn- prepare-model! [{:keys [execute! query!]} model]
+  (when (some? model)
+    (when-let [error (policy/model-error model)]
+      (throw (ex-info "Invalid initial authorization model" error))))
   (let [models (active-models query! nil)]
     (case (count models)
       0 (if model
@@ -174,14 +178,24 @@
 (defn- row-matches [fields]
   (into [:and] (map (fn [[column value]] [:= column value])) fields))
 
+(defn- read-relationships [query! model-id filters]
+  (let [tuple (tuple-fields model-id filters)
+        columns (cond-> [:authorization_model_id]
+                  (:target filters) (into [:target_kind_key :target_ref])
+                  (:subject filters) (into [:subject_kind_key :subject_ref])
+                  (:relation filters) (conj :relation_key)
+                  (contains? filters :subject-relation) (conj :subject_relation_key))]
+    (mapv row-tuple
+          (query! (sql {:select [:target_kind_key :target_ref :relation_key
+                                 :subject_kind_key :subject_ref :subject_relation_key]
+                        :from [:relationship]
+                        :where (conj (row-matches (select-keys tuple columns))
+                                     [:<> :current_property_id nil])})))))
+
 (defn- read-snapshot [query! model-id]
-  {:model (:definition (read-model query! model-id))
-   :relationships (mapv row-tuple
-                        (query! (sql {:select [:target_kind_key :target_ref :relation_key
-                                               :subject_kind_key :subject_ref :subject_relation_key]
-                                      :from [:relationship]
-                                      :where [:and [:= :authorization_model_id model-id]
-                                              [:<> :current_property_id nil]]})))})
+  (let [{:keys [id definition]} (read-model query! model-id)]
+    {:model definition :property-id id
+     :relationships (read-relationships query! model-id {})}))
 
 (defn- encode-intent [{:keys [operation relationship expected-property-id] :as intent}]
   (json/write-str [(name operation) (tuple-fields nil relationship)
@@ -212,36 +226,36 @@
                     :set {:current_property_id (when property? record-id)}
                     :where [:= :id relationship-id]}))))
 
-(defn- accept-command! [execute! command request-key head fields model-property-id {:keys [changed? kind]}]
-  (let [transaction (merge request-key
-                           {:id (id/new-id) :created_at (now) :changed (if changed? 1 0)
-                            :intent_json (encode-intent (write/intent command))})
-        record-id (when changed? (id/new-id))
-        property-id (if changed?
-                      (when (= :attributes kind) record-id)
-                      (:current_property_id head))]
-    (insert! execute! :transaction transaction)
-    (when changed?
-      (append-relationship! execute! head fields transaction record-id kind model-property-id))
-    (when property-id
-      (execute! (sql {:update :transaction :set {:result_relationship_property_id property-id}
-                      :where [:= :id (:id transaction)]})))
-    (write/write-result {:id (:id transaction) :changed? changed? :property-id property-id})))
-
 (defn- request-key [command]
   {:actor_ref (encode-reference (:actor command))
    :client_ref (encode-reference (:client command))
    :idempotency_key (:idempotency-key command)})
 
+(defn- record-transaction! [execute! key-fields encoded-intent]
+  (let [transaction (assoc key-fields :id (id/new-id) :created_at (now) :intent_json encoded-intent)]
+    (insert! execute! :transaction transaction)
+    transaction))
+
+(defn- accept-command! [execute! command key-fields head fields model-property-id kind]
+  (let [transaction (record-transaction! execute! key-fields (encode-intent (write/intent command)))
+        record-id (id/new-id)]
+    (append-relationship! execute! head fields transaction record-id kind model-property-id)
+    (write/write-result {:id (:id transaction) :changed? true
+                         :property-id (when (= :attributes kind) record-id)})))
+
 (defn- commit-command! [{:keys [execute! query!]} model-id command decide]
-  (let [key-fields (request-key command)]
+  (let [key-fields (request-key command)
+        fields (tuple-fields model-id (:relationship command))
+        head (find-one query! :relationship (row-matches fields))]
     (if-let [prior (find-one query! :transaction (row-matches key-fields))]
-      (:result (decide {:prior {:id (:id prior) :property-id (:result_relationship_property_id prior)
-                                :changed? (= 1 (:changed prior))
-                                :intent (decode-intent (:intent_json prior))}}))
-      (let [fields (tuple-fields model-id (:relationship command))
-            head (find-one query! :relationship (row-matches fields))
-            model (when (= :put (:operation command)) (read-model query! model-id))
+      (let [intent (decode-intent (:intent_json prior))
+            property (when (and head (= :put (:operation intent)) (= (write/intent command) intent))
+                       (find-one query! :relationship_property
+                                 [:and [:= :relationship_id (:id head)]
+                                  [:= :created_by_transaction_id (:id prior)]]))]
+        (:result (decide {:prior {:id (:id prior) :property-id (:id property)
+                                  :changed? true :intent intent}})))
+      (let [model (when (= :put (:operation command)) (read-model query! model-id))
             {:keys [result accept]} (decide {:current-property-id (:current_property_id head)
                                              :model (:definition model)})]
         (if accept
@@ -411,17 +425,13 @@
     (execute! (sql {:update atom :set {:current_property_id property-id}
                     :where (row-matches atom-key)}))))
 
-(defn- metadata-result [transaction]
-  {:transaction-id (:id transaction) :changed? (= 1 (:changed transaction))})
+(defn- change-result [transaction]
+  {:transaction-id (:id transaction) :changed? true})
 
-(defn- metadata-replay [prior intent]
+(defn- replay-change [prior intent]
   (if (= intent (json/read-str (:intent_json prior)))
-    (assoc (metadata-result prior) :replayed? true)
+    (assoc (change-result prior) :replayed? true)
     (domain/anomaly :conflict :idempotency-key-reused "The key is already bound to a different write.")))
-
-(defn- metadata-transaction [key-fields intent changed?]
-  (merge key-fields {:id (id/new-id) :created_at (now) :intent_json (json/write-str intent)
-                     :changed (if changed? 1 0)}))
 
 (defn- register-reference! [{:keys [query! execute!]} {:keys [target] :as command}]
   (let [key-fields (request-key command)
@@ -429,34 +439,78 @@
         address (reference-key target)
         intent {"operation" "register-reference" "target" [(name kind) (encode-reference ref)]}]
     (if-let [prior (find-one query! :transaction (row-matches key-fields))]
-      (metadata-replay prior intent)
-      (let [new? (nil? (find-one query! :reference (row-matches address)))
-            transaction (metadata-transaction key-fields intent new?)]
-        (insert! execute! :transaction transaction)
-        (when new?
+      (replay-change prior intent)
+      (if (find-one query! :reference (row-matches address))
+        {:changed? false}
+        (let [transaction (record-transaction! execute! key-fields (json/write-str intent))]
           (store-metadata! execute! {:atom :reference :property :reference_property
                                      :atom-key address :owner-fields address}
-                           {} transaction))
-        (metadata-result transaction)))))
+                           {} transaction)
+          (change-result transaction))))))
 
 (defn- commit-metadata!
   [{:keys [query! execute!]} model-id {:keys [target scope owner expected-property-id] :as command}]
   (let [key-fields (request-key command)
         intent (metadata-intent command)]
     (if-let [prior (find-one query! :transaction (row-matches key-fields))]
-      (metadata-replay prior intent)
+      (replay-change prior intent)
       (if-let [{:keys [state slot] :as location} (metadata-address query! model-id target)]
         (if (and (contains? command :expected-property-id) (not= expected-property-id (:id state)))
           (domain/anomaly :conflict :property-mismatch "The current property is different from the expected property.")
           (let [before (snapshot-values state)
-                after (apply-metadata-patch before (scope-prefix slot scope owner) command)
-                changed? (not= before after)
-                transaction (metadata-transaction key-fields intent changed?)]
-            (insert! execute! :transaction transaction)
-            (when changed?
-              (store-metadata! execute! location after transaction))
-            (metadata-result transaction)))
+                after (apply-metadata-patch before (scope-prefix slot scope owner) command)]
+            (if (= before after)
+              {:changed? false}
+              (let [transaction (record-transaction! execute! key-fields (json/write-str intent))]
+                (store-metadata! execute! location after transaction)
+                (change-result transaction)))))
         (domain/anomaly :not-found :metadata-target-not-found "The metadata target is absent.")))))
+
+(defn- publish-model!
+  [{:keys [query! execute!]} model-id {:keys [model expected-property-id] :as command} compatibility-error]
+  (let [key-fields (request-key command)
+        encoded-model (encode-model model)
+        canonical-model (decode-model encoded-model)
+        intent {"operation" "publish-model" "model" (json/read-str encoded-model)
+                "expected" expected-property-id}
+        current (read-model query! model-id)]
+    (if-let [prior (find-one query! :transaction (row-matches key-fields))]
+      (let [result (replay-change prior intent)]
+        (if (:replayed? result)
+          (assoc result :property-id
+            (:id (find-one query! :authorization_model_property
+                           [:and [:= :authorization_model_id model-id]
+                            [:= :created_by_transaction_id (:id prior)]])))
+          result))
+      (cond
+        (not= expected-property-id (:id current))
+        (domain/anomaly :conflict :property-mismatch "The current property is different from the expected property.")
+
+        (= canonical-model (:definition current))
+        {:changed? false :property-id (:id current)}
+
+        :else
+        (if-let [error (compatibility-error (read-relationships query! model-id {}))]
+          error
+          (let [prior-property (find-one query! :authorization_model_property [:= :id (:id current)])
+                retained-properties
+                (into {}
+                      (filter (fn [[[slot] _]]
+                                (or (empty? slot)
+                                    (let [[kind object-key key] (json/read-str slot)]
+                                      (declaration-exists? canonical-model
+                                                           {:kind (keyword kind) :object-kind-key (keyword object-key)
+                                                            :key (keyword key)})))))
+                      (snapshot-values prior-property))
+                transaction (record-transaction! execute! key-fields (json/write-str intent))
+                property-id (id/new-id)]
+            (insert! execute! :authorization_model_property
+                     {:id property-id :authorization_model_id model-id :definition_json encoded-model
+                      :metadata_json (encode-snapshot retained-properties)
+                      :created_at (:created_at transaction) :created_by_transaction_id (:id transaction)})
+            (execute! (sql {:update :authorization_model :set {:current_property_id property-id}
+                            :where [:= :id model-id]}))
+            {:changed? true :transaction-id (:id transaction) :property-id property-id}))))))
 
 (defn- snapshot-targets [kind row]
   (case kind
@@ -495,7 +549,8 @@
           rows)))
 
 (defrecord ^:private TenantDatabase [connection snapshot commit-command! read-history
-                                     commit-metadata! read-metadata find-metadata read-metadata-history register-reference!]
+                                     commit-metadata! read-metadata find-metadata read-metadata-history register-reference!
+                                     current-model publish-model! read-relationships]
   Closeable
   (close [_]
     (locking connection
@@ -530,7 +585,12 @@
            (fn [target scope owner]
              (read-transaction (fn [{:keys [query!]}] (scoped-history query! model-id target scope owner))))
            (fn [command]
-             (with-write-transaction #(register-reference! % command)))))
+             (with-write-transaction #(register-reference! % command)))
+           #(read-transaction (fn [{:keys [query!]}] (read-model query! model-id)))
+           (fn [command compatibility-error]
+             (with-write-transaction #(publish-model! % model-id command compatibility-error)))
+           (fn [filters]
+             (read-transaction (fn [{:keys [query!]}] (read-relationships query! model-id filters))))))
        (catch Throwable failure
          (try
            (.close ^Connection connection)

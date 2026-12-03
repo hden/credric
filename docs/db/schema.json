@@ -920,18 +920,13 @@
     {
       "name": "transaction",
       "type": "table",
-      "comment": "Accepted write, including successful no-ops, with caller and replay context.",
+      "comment": "Committed state change with caller and replay context.",
       "columns": [
         {
           "name": "actor_ref",
           "type": "TEXT",
           "nullable": false,
           "comment": "JSON tuple of caller kind, authority, and ID."
-        },
-        {
-          "name": "changed",
-          "type": "INTEGER",
-          "nullable": false
         },
         {
           "name": "client_ref",
@@ -960,11 +955,6 @@
           "type": "TEXT",
           "nullable": true,
           "comment": "Normalized command used to compare retries."
-        },
-        {
-          "name": "result_relationship_property_id",
-          "type": "TEXT",
-          "nullable": true
         }
       ],
       "indexes": [
@@ -1000,34 +990,12 @@
         {
           "name": "-",
           "type": "CHECK",
-          "def": "CHECK (changed IN (0, 1))",
-          "table": "transaction",
-          "columns": [
-            "changed"
-          ]
-        },
-        {
-          "name": "-",
-          "type": "CHECK",
           "def": "CHECK ((idempotency_key IS NULL) = (intent_json IS NULL))",
           "table": "transaction",
           "columns": [
             "id",
             "idempotency_key",
             "intent_json"
-          ]
-        },
-        {
-          "name": "- (Foreign key ID: 0)",
-          "type": "FOREIGN KEY",
-          "def": "FOREIGN KEY (result_relationship_property_id) REFERENCES relationship_property (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
-          "table": "transaction",
-          "referenced_table": "relationship_property",
-          "columns": [
-            "result_relationship_property_id"
-          ],
-          "referenced_columns": [
-            "id"
           ]
         },
         {
@@ -1051,7 +1019,7 @@
           ]
         }
       ],
-      "def": "CREATE TABLE \"transaction\" (id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, actor_ref TEXT NOT NULL, client_ref TEXT NOT NULL DEFAULT '', idempotency_key TEXT, intent_json TEXT CHECK (intent_json IS NULL OR json_valid(intent_json)), changed INTEGER NOT NULL CHECK (changed IN (0, 1)), result_relationship_property_id TEXT REFERENCES relationship_property (id), CHECK ((idempotency_key IS NULL) = (intent_json IS NULL)), UNIQUE (actor_ref, client_ref, idempotency_key))"
+      "def": "CREATE TABLE \"transaction\" (id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, actor_ref TEXT NOT NULL, client_ref TEXT NOT NULL DEFAULT '', idempotency_key TEXT, intent_json TEXT CHECK (intent_json IS NULL OR json_valid(intent_json)), CHECK ((idempotency_key IS NULL) = (intent_json IS NULL)), UNIQUE (actor_ref, client_ref, idempotency_key))"
     }
   ],
   "relations": [
@@ -1263,19 +1231,6 @@
       ],
       "parent_cardinality": "exactly_one",
       "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-    },
-    {
-      "table": "transaction",
-      "columns": [
-        "result_relationship_property_id"
-      ],
-      "cardinality": "zero_or_more",
-      "parent_table": "relationship_property",
-      "parent_columns": [
-        "id"
-      ],
-      "parent_cardinality": "zero_or_one",
-      "def": "FOREIGN KEY (result_relationship_property_id) REFERENCES relationship_property (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
     }
   ],
   "driver": {

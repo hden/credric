@@ -51,7 +51,7 @@ The prototype is for trusted in-process use. The host authenticates the actor an
 - [Souther identity primitives](model/primitives/identity.sou) distinguish a Credric-issued ULID, a deployment's tenant ID, qualified machine IDs, human display names, external references, and optional aliases for alternate external IDs. The [vocabulary](docs/vocabulary.md) defines each term. [The authorization model](model/domain/authorization.sou) composes these into principals, resource references, roles, permissions, and grants. A role describes its resource type and permitted subject forms. A grant identifies its tenant, role, resource, and direct subject or subject set.
 - Identifier input rejects whitespace, Unicode controls and format characters, default-ignorable code points, and malformed surrogate values. Visible Unicode is allowed. External IDs retain their original code-point sequence for equality. The same input rule applies to caller-supplied idempotency keys.
 - The prototype calls Souther's `admitSubject` for generic relationship writes. The composed `grantRole` behavior specifies role grants and is exercised by the [Souther examples](model/domain/authorization.examples.sou). Pure Clojure evaluates permissions over the relationship graph.
-- The write path checks the idempotency key on the accepted transaction and compares the expected property ULID when supplied. It commits the transaction with any new property or tombstone and pointer update. A successful no-op creates a transaction without creating a property. A matching replay returns the result derived from the original transaction.
+- The write path checks the idempotency key on the accepted transaction and compares the expected property ULID when supplied. It commits the transaction with any new property or tombstone and pointer update. A no-op writes no rows. A matching replay of a committed change returns the result derived from its original transaction.
 - Credric-issued identifiers use canonical uppercase monotonic ULIDs. The embedded library issues IDs for transactions, relationships, policy atoms, and their immutable records. External resource and principal IDs and caller-supplied idempotency keys keep their original formats. ULIDs sort by allocation within a running process. Compare-and-set uses the atom’s current property pointer.
 - API failures use Cognitect Anomalies categories and qualified error codes. A successful permission check can return `{:allowed false}`.
 
@@ -62,6 +62,12 @@ The prototype is for trusted in-process use. The host authenticates the actor an
 ## Persistence and deployment
 
 The [authorization policy vocabulary](docs/vocabulary.md#authorization) describes the contents of the current `authorization_model` table. The [database naming rules](docs/database-design.md) define atom, property, tombstone, and transaction records. The [SQL migrations](resources/migrations.edn) install the physical schema for one tenant DB, including metadata scoped to `system`, `user`, or `app`. Metadata is stored in property snapshots. An external reference can carry labels after explicit metadata registration.
+
+### Models and authorization queries
+
+`current-model` returns the active model and its property ID. `preview-model` evaluates supplied `check` inputs against the active and candidate models on the same snapshot. `publish-model!` requires that property ID as `:expected-property-id` and an idempotency key. It checks the compatibility of active relationships and changes the pointer in the same transaction. Candidate models use the same format as the initial model.
+
+`read-relationships` filters active stored relationships by `:target`, `:subject`, `:relation`, or `:subject-relation`. An explicit nil subject relation selects direct references. `filter-resources` filters a host-supplied sequence of `:candidates` by the requested principal and permission.
 
 ### Conditional writes and metadata
 
@@ -100,7 +106,7 @@ The manifest and ledger follow [Duct's migration component](https://duct-framewo
 | Combined deployment | Keeps copies of one logical tenant DB in sync through Turso Cloud or `linear`. The initial design uses one commit authority per tenant and allows local checks against a synchronized snapshot. A caller requiring a just-committed revocation needs a sufficiently recent snapshot or a check at the commit authority. |
 | Future Node.js library | Shares portable logic through ClojureScript, uses the Node Turso SDK for persistence, and verifies behavior against the same fixtures as the JVM implementation. |
 
-The embedded library reads the active policy and relationships from one Turso snapshot, then evaluates the graph in Clojure. The dedicated grant API, model publication API, REST server, and sync are later work. For table usage and column details, see the [generated tenant ERD](docs/db/README.md).
+The embedded library reads the active policy and relationships from one Turso snapshot, then evaluates the graph in Clojure. The dedicated grant API, REST server, and sync are later work. For table usage and column details, see the [generated tenant ERD](docs/db/README.md).
 
 Core integration tests copy a closed, checkpointed Turso database with a fixed initial policy into a temporary directory per test. They exercise persistence across reopen, concurrent retries through one handle, tenant separation, and rollback on a database write failure. A recursive CTE test traverses parent links and subject sets using the stored relationship tuples.
 

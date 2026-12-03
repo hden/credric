@@ -2,13 +2,13 @@
 
 ## Description
 
-Accepted write, including successful no-ops, with caller and replay context.
+Committed state change with caller and replay context.
 
 <details>
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE "transaction" (id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, actor_ref TEXT NOT NULL, client_ref TEXT NOT NULL DEFAULT '', idempotency_key TEXT, intent_json TEXT CHECK (intent_json IS NULL OR json_valid(intent_json)), changed INTEGER NOT NULL CHECK (changed IN (0, 1)), result_relationship_property_id TEXT REFERENCES relationship_property (id), CHECK ((idempotency_key IS NULL) = (intent_json IS NULL)), UNIQUE (actor_ref, client_ref, idempotency_key))
+CREATE TABLE "transaction" (id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, actor_ref TEXT NOT NULL, client_ref TEXT NOT NULL DEFAULT '', idempotency_key TEXT, intent_json TEXT CHECK (intent_json IS NULL OR json_valid(intent_json)), CHECK ((idempotency_key IS NULL) = (intent_json IS NULL)), UNIQUE (actor_ref, client_ref, idempotency_key))
 ```
 
 </details>
@@ -18,22 +18,18 @@ CREATE TABLE "transaction" (id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NU
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
 | actor_ref | TEXT |  | false |  |  | JSON tuple of caller kind, authority, and ID. |
-| changed | INTEGER |  | false |  |  |  |
 | client_ref | TEXT | '' | false |  |  | JSON tuple of client kind, authority, and ID, or the empty string. |
 | created_at | TEXT |  | false |  |  |  |
 | id | TEXT |  | false | [authorization_model_property](authorization_model_property.md) [authorization_model_tombstone](authorization_model_tombstone.md) [reference_property](reference_property.md) [relationship_property](relationship_property.md) [relationship_tombstone](relationship_tombstone.md) |  |  |
 | idempotency_key | TEXT |  | true |  |  |  |
 | intent_json | TEXT |  | true |  |  | Normalized command used to compare retries. |
-| result_relationship_property_id | TEXT |  | true |  | [relationship_property](relationship_property.md) |  |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
 | - | CHECK | CHECK (intent_json IS NULL OR json_valid(intent_json)) |
-| - | CHECK | CHECK (changed IN (0, 1)) |
 | - | CHECK | CHECK ((idempotency_key IS NULL) = (intent_json IS NULL)) |
-| - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (result_relationship_property_id) REFERENCES relationship_property (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | sqlite_autoindex_transaction_1 | PRIMARY KEY | PRIMARY KEY (id) |
 | sqlite_autoindex_transaction_2 | UNIQUE | UNIQUE (actor_ref, client_ref, idempotency_key) |
 
@@ -54,17 +50,14 @@ erDiagram
 "reference_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_property" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "relationship_tombstone" }o--|| "transaction" : "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
-"transaction" }o--o| "relationship_property" : "FOREIGN KEY (result_relationship_property_id) REFERENCES relationship_property (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
 "transaction" {
   TEXT actor_ref
-  INTEGER changed
   TEXT client_ref
   TEXT created_at
   TEXT id PK
   TEXT idempotency_key
   TEXT intent_json
-  TEXT result_relationship_property_id FK
 }
 "authorization_model_property" {
   TEXT authorization_model_id FK
