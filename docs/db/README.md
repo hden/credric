@@ -7,6 +7,7 @@
 | [authorization_model](authorization_model.md) | 3 | Policy atom. The embedded library bootstraps one active policy per tenant. | table |
 | [authorization_model_property](authorization_model_property.md) | 6 | Immutable policy definition read by the authorization evaluator. | table |
 | [authorization_model_tombstone](authorization_model_tombstone.md) | 4 | Reserved for policy deletion. | table |
+| [ragtime_migrations](ragtime_migrations.md) | 2 |  | table |
 | [reference](reference.md) | 3 | A registered weak reference or the database reference, with a pointer to its current property. | table |
 | [reference_property](reference_property.md) | 6 | Immutable snapshot of a reference’s scoped properties. | table |
 | [relationship](relationship.md) | 10 | Stable tuple and its current state. External references require no master rows. | table |
@@ -53,6 +54,10 @@ erDiagram
   TEXT created_at
   TEXT created_by_transaction_id FK
   TEXT id PK
+}
+"ragtime_migrations" {
+  varchar__32_ created_at
+  varchar__255_ id PK
 }
 "reference" {
   TEXT current_property_id FK

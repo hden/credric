@@ -227,3 +227,15 @@
                   {:statement {:select [:id]
                                :from [:transaction]
                                :where [:in :id ["accepted" "rejected"]]}})))))}))
+
+(deftest ragtime-recognizes-an-applied-migration
+  (test-data/with-tenant-db
+    {:run (fn [{:keys [connection]}]
+            (let [applied #(turso/query connection
+                             {:statement {:select [:id :created-at]
+                                          :from [:ragtime-migrations]
+                                          :where [:= :id "001-init"]}})
+                  before (applied)]
+              (is (= ["001-init"] (mapv :id before)))
+              (turso/migrate! connection {:resource-directory "migrations"})
+              (is (= before (applied)))))}))

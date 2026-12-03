@@ -2,7 +2,9 @@
   (:require
    [clojure.string :as str]
    [cognitect.anomalies :as-alias anomaly]
-   [honey.sql :as sql])
+   [honey.sql :as sql]
+   [ragtime.core :as ragtime]
+   [ragtime.jdbc :as ragtime-jdbc])
   (:import
    (java.lang AutoCloseable)
    (java.sql Connection DriverManager PreparedStatement ResultSetMetaData SQLException)
@@ -114,3 +116,14 @@
           (when-not (identical? failure rollback-failure)
             (.addSuppressed failure rollback-failure))))
       (throw failure))))
+
+(defn migrate!
+  "Apply Ragtime migrations and record their IDs on the same Turso transaction."
+  [^TenantConnection connection {:keys [resource-directory]}]
+  ;; The outer Turso transaction covers both the DDL and Ragtime's ledger.
+  (let [migrations (mapv #(assoc % :transactions false)
+                         (ragtime-jdbc/load-resources resource-directory))
+        datastore  (ragtime-jdbc/sql-database {:connection (.-jdbc connection) :transaction? false})]
+    (with-write-transaction! connection
+      {:run (fn [_]
+              (sql-call :migrate #(ragtime/migrate-all datastore {} migrations)))})))

@@ -260,6 +260,44 @@
       "def": "CREATE TABLE authorization_model_tombstone (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id))"
     },
     {
+      "name": "ragtime_migrations",
+      "type": "table",
+      "columns": [
+        {
+          "name": "created_at",
+          "type": "varchar (32)",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "varchar (255)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_ragtime_migrations_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "ragtime_migrations",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_ragtime_migrations_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "ragtime_migrations",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE ragtime_migrations (id varchar (255) PRIMARY KEY, created_at varchar (32))"
+    },
+    {
       "name": "reference",
       "type": "table",
       "comment": "A registered weak reference or the database reference, with a pointer to its current property.",
