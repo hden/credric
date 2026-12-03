@@ -1,0 +1,32 @@
+name: Lint
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Match the repository Git object format
+        shell: bash
+        run: |
+          if [[ ${#GITHUB_SHA} -eq 64 ]]; then
+            echo "GIT_DEFAULT_HASH=sha256" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: DeLaGuardo/setup-clojure@13.7.0
+        with:
+          bb: 1.13.230
+          clj-kondo: 2026.12.01
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: bb script/lint.clj
