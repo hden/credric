@@ -1,0 +1,2 @@
+{:hooks {:analyze-call {clojure.core/defn hooks.credric.adapter-api/check-definition}}
+ :linters {:credric/adapter-api {:level :error}}}
