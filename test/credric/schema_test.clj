@@ -17,23 +17,23 @@
 
 (defn- insert-audit! [execute! id created-at actor]
   (execute! {:insert-into :transaction
-             :columns [:id :created_at :actor_ref]
+             :columns [:id :created-at :actor-ref]
              :values [[id created-at actor]]}))
 
 (defn- insert-link! [execute! [id target-kind target relation subject-kind subject subject-relation]]
   (let [property (str id "-property")]
     (execute!
       {:insert-into :relationship
-       :columns [:id :authorization_model_id :target_kind_key :target_ref :relation_key
-                 :subject_kind_key :subject_ref :subject_relation_key :created_at]
+       :columns [:id :authorization-model-id :target-kind-key :target-ref :relation-key
+                 :subject-kind-key :subject-ref :subject-relation-key :created-at]
        :values [[id "model" target-kind [:json_array "example.com" target] relation
                  subject-kind [:json_array "example.com" subject] subject-relation "now"]]})
     (execute!
-      {:insert-into :relationship_property
-       :columns [:id :relationship_id :authorization_model_id :guarded_by_property_id :created_at :created_by_transaction_id]
+      {:insert-into :relationship-property
+       :columns [:id :relationship-id :authorization-model-id :guarded-by-property-id :created-at :created-by-transaction-id]
        :values [[property id "model" "model-property" "now" "put"]]})
     (execute! {:update :relationship
-               :set {:current_property_id property}
+               :set {:current-property-id property}
                :where [:= :id id]})))
 
 (def ^:private ancestors-query
@@ -41,16 +41,16 @@
    [[[:ancestors {:columns [:kind :ref]}]
      {:union
       [{:values [["docs/report" [:json_array "example.com" "report"]]]}
-       {:select [:r.subject_kind_key :r.subject_ref]
+       {:select [:r.subject-kind-key :r.subject-ref]
         :from [[:ancestors :a]]
         :join [[:relationship :r] [:and
-                                   [:= :r.target_kind_key :a.kind]
-                                   [:= :r.target_ref :a.ref]]]
+                                   [:= :r.target-kind-key :a.kind]
+                                   [:= :r.target-ref :a.ref]]]
         :where [:and
-                [:= :r.authorization_model_id "model"]
-                [:= :r.relation_key "docs/parent"]
-                [:= :r.subject_relation_key ""]
-                [:is-not :r.current_property_id nil]]}]}]]
+                [:= :r.authorization-model-id "model"]
+                [:= :r.relation-key "docs/parent"]
+                [:= :r.subject-relation-key ""]
+                [:is-not :r.current-property-id nil]]}]}]]
    :select [[[:json_extract :ref "$[1]"] :ref]]
    :from [:ancestors]})
 
@@ -59,26 +59,26 @@
    [[[:subjects {:columns [:kind :ref :relation]}]
      {:union
       [{:values [["team/group" [:json_array "example.com" "parent"] "team/member"]]}
-       {:select [:r.subject_kind_key :r.subject_ref :r.subject_relation_key]
+       {:select [:r.subject-kind-key :r.subject-ref :r.subject-relation-key]
         :from [[:subjects :s]]
         :join [[:relationship :r] [:and
-                                   [:= :r.target_kind_key :s.kind]
-                                   [:= :r.target_ref :s.ref]
-                                   [:= :r.relation_key :s.relation]]]
+                                   [:= :r.target-kind-key :s.kind]
+                                   [:= :r.target-ref :s.ref]
+                                   [:= :r.relation-key :s.relation]]]
         :where [:and
                 [:<> :s.relation ""]
-                [:= :r.authorization_model_id "model"]
-                [:is-not :r.current_property_id nil]]}]}]]
+                [:= :r.authorization-model-id "model"]
+                [:is-not :r.current-property-id nil]]}]}]]
    :select [[[:json_extract :ref "$[1]"] :ref]]
    :from [:subjects]
    :where [:= :relation ""]})
 
 (defn- insert-model! [execute! id]
-  (execute! {:insert-into :authorization_model
-             :columns [:id :created_at]
+  (execute! {:insert-into :authorization-model
+             :columns [:id :created-at]
              :values [[id "now"]]})
-  (execute! {:insert-into :authorization_model_property
-             :columns [:id :authorization_model_id :definition_json :created_at :created_by_transaction_id]
+  (execute! {:insert-into :authorization-model-property
+             :columns [:id :authorization-model-id :definition-json :created-at :created-by-transaction-id]
              :values [[(str id "-property") id "{}" "now" "put"]]}))
 
 (deftest current-and-guard-pointers-stay-with-their-owners
@@ -98,17 +98,17 @@
          (testing "an atom's current property belongs to that atom"
            (is (rejected?
                  #(execute! {:update :relationship
-                             :set {:current_property_id "second-property"}
+                             :set {:current-property-id "second-property"}
                              :where [:= :id "first"]})))
            (is (rejected?
-                 #(execute! {:update :authorization_model
-                             :set {:current_property_id "other-property"}
+                 #(execute! {:update :authorization-model
+                             :set {:current-property-id "other-property"}
                              :where [:= :id "model"]}))))
          (testing "a relationship property is guarded by a property of its own authorization model"
            (is (rejected?
-                 #(execute! {:insert-into :relationship_property
-                             :columns [:id :relationship_id :authorization_model_id :guarded_by_property_id
-                                       :created_at :created_by_transaction_id]
+                 #(execute! {:insert-into :relationship-property
+                             :columns [:id :relationship-id :authorization-model-id :guarded-by-property-id
+                                       :created-at :created-by-transaction-id]
                              :values [["bad-guard" "first" "model" "other-property" "now" "put"]]}))))))}))
 
 (deftest hierarchy-uses-active-relationship-properties-without-reference-rows
@@ -137,39 +137,39 @@
          (is (= #{"report" "folder" "root"} (reachable ancestors-query "ancestors")))
          (is (= #{"aya"} (reachable members-query "subjects")))
          (is (empty? (query {:union-all
-                             [{:select [:target_ref]
+                             [{:select [:target-ref]
                                :from [:reference]
-                               :where [:and [:= :target_kind "resource"]
-                                       [:= :target_ref [:json_array "example.com" "report"]]]}
-                              {:select [:target_ref]
+                               :where [:and [:= :target-kind "resource"]
+                                       [:= :target-ref [:json_array "example.com" "report"]]]}
+                              {:select [:target-ref]
                                :from [:reference]
-                               :where [:and [:= :target_kind "principal"]
-                                       [:= :target_ref [:json_array "example.com" "aya"]]]}]})))
+                               :where [:and [:= :target-kind "principal"]
+                                       [:= :target-ref [:json_array "example.com" "aya"]]]}]})))
          (turso/with-write-transaction! connection
            {:run
             (fn [transaction]
               (let [execute! #(turso/execute! transaction {:statement %})]
                 (insert-audit! execute! "revoke" "later" "revoker")
-                (execute! {:insert-into :relationship_tombstone
-                           :columns [:id :relationship_id :created_at :created_by_transaction_id]
+                (execute! {:insert-into :relationship-tombstone
+                           :columns [:id :relationship-id :created-at :created-by-transaction-id]
                            :values [["folder-removed" "folder-parent" "later" "revoke"]
                                     ["member-removed" "member" "later" "revoke"]]})
                 (execute! {:update :relationship
-                           :set {:current_property_id nil}
+                           :set {:current-property-id nil}
                            :where [:in :id ["folder-parent" "member"]]})))})
          (is (= #{"report" "folder"} (reachable ancestors-query "ancestors")))
          (is (empty? (reachable members-query "subjects")))
          (testing "revocation leaves both the grant and its tombstone attributable"
-           (is (= [{:actor_ref "editor's account"}]
-                  (query {:select [:t.actor_ref]
-                          :from [[:relationship_property :p]]
-                          :join [[:transaction :t] [:= :t.id :p.created_by_transaction_id]]
-                          :where [:= :p.relationship_id "folder-parent"]})))
-           (is (= [{:actor_ref "revoker"}]
-                  (query {:select [:t.actor_ref]
-                          :from [[:relationship_tombstone :p]]
-                          :join [[:transaction :t] [:= :t.id :p.created_by_transaction_id]]
-                          :where [:= :p.relationship_id "folder-parent"]}))))))}))
+           (is (= [{:actor-ref "editor's account"}]
+                  (query {:select [:t.actor-ref]
+                          :from [[:relationship-property :p]]
+                          :join [[:transaction :t] [:= :t.id :p.created-by-transaction-id]]
+                          :where [:= :p.relationship-id "folder-parent"]})))
+           (is (= [{:actor-ref "revoker"}]
+                  (query {:select [:t.actor-ref]
+                          :from [[:relationship-tombstone :p]]
+                          :join [[:transaction :t] [:= :t.id :p.created-by-transaction-id]]
+                          :where [:= :p.relationship-id "folder-parent"]}))))))}))
 
 (deftest rejected-write-leaves-neither-state-nor-audit-entry
   (test-data/with-tenant-db
@@ -183,10 +183,10 @@
                            (let [execute! #(turso/execute! transaction {:statement %})]
                              (insert-audit! execute! "put" "now" "editor")
                              (insert-model! execute! "model")
-                             (execute! {:update :authorization_model
-                                        :set {:current_property_id "missing"}
+                             (execute! {:update :authorization-model
+                                        :set {:current-property-id "missing"}
                                         :where [:= :id "model"]})))}))))
-         (is (empty? (query {:select [:id] :from [:authorization_model] :where [:= :id "model"]})))
+         (is (empty? (query {:select [:id] :from [:authorization-model] :where [:= :id "model"]})))
          (is (empty? (query {:select [:id] :from [:transaction] :where [:= :id "put"]})))))}))
 
 (deftest model-property-rejects-malformed-json
@@ -195,12 +195,12 @@
      (fn [{:keys [connection]}]
        (let [execute! #(turso/execute! connection {:statement %})]
          (insert-audit! execute! "put" "now" "editor")
-         (execute! {:insert-into :authorization_model
-                    :columns [:id :created_at]
+         (execute! {:insert-into :authorization-model
+                    :columns [:id :created-at]
                     :values [["model" "now"]]})
          (let [error (anomaly-data
-                       #(execute! {:insert-into :authorization_model_property
-                                   :columns [:id :authorization_model_id :definition_json :created_at :created_by_transaction_id]
+                       #(execute! {:insert-into :authorization-model-property
+                                   :columns [:id :authorization-model-id :definition-json :created-at :created-by-transaction-id]
                                    :values [["bad-definition" "model" "not-json" "now" "put"]]}))]
            (is (= ::anomaly/incorrect (::anomaly/category error)))
            (is (string? (::anomaly/message error))))))}))

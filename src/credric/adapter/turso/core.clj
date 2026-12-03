@@ -1,5 +1,6 @@
 (ns credric.adapter.turso.core
   (:require
+   [clojure.string :as str]
    [cognitect.anomalies :as-alias anomaly]
    [honey.sql :as sql])
   (:import
@@ -52,7 +53,7 @@
     (.setObject statement (inc index) parameter)))
 
 (defn- format-statement [statement]
-  (sql/format statement {:quoted true :checking :strict}))
+  (sql/format statement {:quoted true :quoted-snake true :checking :strict}))
 
 (defn execute! [^TenantConnection connection {:keys [statement]}]
   (sql-call :execute
@@ -74,7 +75,7 @@
                 (if (.next result)
                   (recur (conj rows (into {}
                                       (for [index (range 1 (inc (.getColumnCount columns)))]
-                                        [(keyword (.getColumnLabel columns index))
+                                        [(keyword (str/replace (.getColumnLabel columns index) "_" "-"))
                                          (.getObject result index)]))))
                   rows)))))))))
 
