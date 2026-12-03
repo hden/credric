@@ -7,7 +7,7 @@
 (defn create-database!
   "Load the initial schema into a fresh TursoDB and checkpoint it before closing."
   [{:keys [database-file]}]
-  (let [ddl        (slurp (io/resource "schema.sql") :encoding "UTF-8")
+  (let [ddl        (slurp (io/resource "migrations/init.sql") :encoding "UTF-8")
         statements (str/split ddl #"(?m)^--;;[ \t]*$")]
     (turso/with-connection
       {:database-file database-file
