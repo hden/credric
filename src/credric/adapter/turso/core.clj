@@ -1,6 +1,7 @@
 (ns credric.adapter.turso.core
   (:require
-   [cognitect.anomalies :as-alias anomaly])
+   [cognitect.anomalies :as-alias anomaly]
+   [honey.sql :as sql])
   (:import
    (java.lang AutoCloseable)
    (java.sql Connection DriverManager PreparedStatement ResultSetMetaData SQLException)
@@ -50,10 +51,13 @@
   (doseq [[index parameter] (map-indexed vector parameters)]
     (.setObject statement (inc index) parameter)))
 
+(defn- format-statement [statement]
+  (sql/format statement {:quoted true :checking :strict}))
+
 (defn execute! [^TenantConnection connection {:keys [statement]}]
   (sql-call :execute
     (fn []
-      (let [[sql & parameters] statement]
+      (let [[sql & parameters] (format-statement statement)]
         (with-open [prepared (.prepareStatement (.-jdbc connection) sql)]
           (bind! prepared parameters)
           (.execute prepared))))))
@@ -75,13 +79,14 @@
                   rows)))))))))
 
 (defn query [^TenantConnection connection {:keys [statement worktable]}]
-  (let [jdbc (.-jdbc connection)]
+  (let [jdbc      (.-jdbc connection)
+        formatted (format-statement statement)]
     (when-let [inspect-query (.-inspect-query connection)]
-      (let [[sql & parameters] statement]
+      (let [[sql & parameters] formatted]
         (inspect-query {:sql sql
                         :worktable worktable
                         :plan (query-rows jdbc (into [(str "EXPLAIN QUERY PLAN " sql)] parameters))})))
-    (query-rows jdbc statement)))
+    (query-rows jdbc formatted)))
 
 (defn with-connection
   "Open an exclusively owned tenant connection for the duration of run."
@@ -89,20 +94,20 @@
   (with-open [connection (->TenantConnection
                            (sql-call :connect #(DriverManager/getConnection (str "jdbc:turso:" database-file)))
                            inspect-query)]
-    (execute! connection {:statement ["PRAGMA foreign_keys = ON"]})
+    (execute! connection {:statement {:raw "PRAGMA foreign_keys = ON"}})
     (run connection)))
 
 (defn with-write-transaction!
   "Run one synchronous write transaction on the caller's scoped connection."
   [connection {:keys [run]}]
-  (execute! connection {:statement ["BEGIN IMMEDIATE"]})
+  (execute! connection {:statement {:raw "BEGIN IMMEDIATE"}})
   (try
     (let [result (run connection)]
-      (execute! connection {:statement ["COMMIT"]})
+      (execute! connection {:statement {:raw "COMMIT"}})
       result)
     (catch Throwable failure
       (try
-        (execute! connection {:statement ["ROLLBACK"]})
+        (execute! connection {:statement {:raw "ROLLBACK"}})
         (catch Throwable rollback-failure
           (when-not (identical? failure rollback-failure)
             (.addSuppressed failure rollback-failure))))

@@ -15,8 +15,8 @@
               (turso/with-write-transaction! connection
                 {:run (fn [transaction]
                         (doseq [statement statements]
-                          (turso/execute! transaction {:statement [(str/trim statement)]})))})
-              (turso/execute! connection {:statement ["PRAGMA wal_checkpoint(TRUNCATE)"]}))})))
+                          (turso/execute! transaction {:statement {:raw (str/trim statement)}})))})
+              (turso/execute! connection {:statement {:raw "PRAGMA wal_checkpoint(TRUNCATE)"}}))})))
 
 (defn -main [database-file]
   (create-database! {:database-file database-file}))

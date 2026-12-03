@@ -11,6 +11,8 @@ The [generated ERD](db/README.md) describes the physical schema. Regenerate it w
 
 The Turso adapter owns the JDBC connection and transaction mechanics. The caller chooses the tenant file and the work that belongs in each transaction. Public adapter functions take `[arg-map]` or `[target arg-map]`. `with-connection` takes `[arg-map]`.
 
+Reads and writes use HoneySQL maps. The adapter quotes identifiers and binds values through JDBC. Raw SQL is reserved for the checked-in DDL and fixed database control commands.
+
 The adapter reports JDBC failures as exceptions with `cognitect.anomalies/category` and `cognitect.anomalies/message` in their data.
 
 The lint run used by CI and the Git hooks checks those signatures and flags JDBC class references outside the adapter.
