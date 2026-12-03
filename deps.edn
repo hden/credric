@@ -1,0 +1,14 @@
+{:paths ["src" "resources" "target/souther"]
+ :deps {tech.turso/turso {:mvn/version "0.8.3"}
+        org.clojure/data.json {:mvn/version "2.5.1"}
+        org.clojure/clojure {:mvn/version "1.12.3"}
+        com.github.seancorfield/honeysql {:mvn/version "2.8.85"}
+        com.github.f4b6a3/ulid-creator {:mvn/version "5.2.4"}
+        org.souther-lang/souther-runtime {:mvn/version "0.5.0"}}
+ :aliases {:test {:extra-paths ["test"]
+                  :extra-deps {lambdaisland/kaocha {:mvn/version "1.91.1392"}}
+                  :jvm-opts ["--enable-native-access=ALL-UNNAMED"]
+                  :main-opts ["-m" "kaocha.runner"]}
+           :schema-db {:extra-paths ["dev"]
+                       :jvm-opts ["--enable-native-access=ALL-UNNAMED"]
+                       :main-opts ["-m" "credric.schema-docs"]}}}

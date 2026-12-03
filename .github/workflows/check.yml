@@ -1,0 +1,67 @@
+name: Check
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Match the repository Git object format
+        shell: bash
+        run: |
+          if [[ ${#GITHUB_SHA} -eq 64 ]]; then
+            echo "GIT_DEFAULT_HASH=sha256" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: DeLaGuardo/setup-clojure@13.7.0
+        with:
+          cli: 1.12.3.1577
+          bb: 1.13.230
+          clj-kondo: 2026.12.01
+      - name: Restore Maven dependencies
+        uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-${{ runner.arch }}-jdk25-maven-${{ hashFiles('deps.edn') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-jdk25-maven-
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: k1LoW/setup-tbls@v1.4.0
+        with:
+          version: v1.97.0
+      - name: Restore Souther compiler
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/credric/souther/v0.5.0
+          key: ${{ runner.os }}-${{ runner.arch }}-souther-v0.5.0
+      - name: Install Souther
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$HOME/.cache/credric/souther/v0.5.0"
+          mkdir -p "$dir"
+          cd "$dir"
+          release=https://github.com/souther-lang/souther/releases/download/v0.5.0
+          checksum=556cf2848bcc4e8ae545532d85070eb194b073d86a610134eb99c0f7417b9021
+          if [[ ! -f souther ]] || ! printf '%s  souther\n' "$checksum" | sha256sum --check --status; then
+            curl --retry 3 --fail --silent --show-error --location "$release/souther" --output souther
+          fi
+          printf '%s  souther\n' "$checksum" | sha256sum --check
+          chmod +x souther
+          echo "$dir" >> "$GITHUB_PATH"
+      - run: npm ci --ignore-scripts
+      - run: bb check
