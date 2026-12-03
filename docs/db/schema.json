@@ -1,0 +1,1240 @@
+{
+  "name": "Credric tenant database",
+  "tables": [
+    {
+      "name": "authorization_model",
+      "type": "table",
+      "comment": "Policy atom. The embedded library bootstraps one active policy per tenant.",
+      "columns": [
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "current_property_id",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_authorization_model_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "authorization_model",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id, current_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "authorization_model",
+          "referenced_table": "authorization_model_property",
+          "columns": [
+            "id",
+            "current_property_id"
+          ],
+          "referenced_columns": [
+            "authorization_model_id",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_authorization_model_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "authorization_model",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE authorization_model (id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, current_property_id TEXT, FOREIGN KEY (id, current_property_id) REFERENCES authorization_model_property (authorization_model_id, id))"
+    },
+    {
+      "name": "authorization_model_property",
+      "type": "table",
+      "comment": "Immutable policy definition read by the authorization evaluator.",
+      "columns": [
+        {
+          "name": "authorization_model_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "created_by_transaction_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "definition_json",
+          "type": "TEXT",
+          "nullable": false,
+          "comment": "Relation declarations and permission rules in a JSON object."
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "metadata_json",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "'[]'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_authorization_model_property_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "authorization_model_property",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_authorization_model_property_2",
+          "def": "UNIQUE (authorization_model_id, id)",
+          "table": "authorization_model_property",
+          "columns": [
+            "authorization_model_id",
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (json_valid(metadata_json))",
+          "table": "authorization_model_property",
+          "columns": [
+            "metadata_json"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "authorization_model_property",
+          "referenced_table": "transaction",
+          "columns": [
+            "created_by_transaction_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "authorization_model_property",
+          "referenced_table": "authorization_model",
+          "columns": [
+            "authorization_model_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_authorization_model_property_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "authorization_model_property",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_authorization_model_property_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (authorization_model_id, id)",
+          "table": "authorization_model_property",
+          "columns": [
+            "authorization_model_id",
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE authorization_model_property (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), definition_json TEXT NOT NULL, metadata_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(metadata_json)), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (authorization_model_id, id))"
+    },
+    {
+      "name": "authorization_model_tombstone",
+      "type": "table",
+      "comment": "Reserved for policy deletion.",
+      "columns": [
+        {
+          "name": "authorization_model_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "created_by_transaction_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_authorization_model_tombstone_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "authorization_model_tombstone",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "authorization_model_tombstone",
+          "referenced_table": "transaction",
+          "columns": [
+            "created_by_transaction_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "authorization_model_tombstone",
+          "referenced_table": "authorization_model",
+          "columns": [
+            "authorization_model_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_authorization_model_tombstone_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "authorization_model_tombstone",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE authorization_model_tombstone (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id))"
+    },
+    {
+      "name": "reference",
+      "type": "table",
+      "comment": "A registered weak reference or the database reference, with a pointer to its current property.",
+      "columns": [
+        {
+          "name": "current_property_id",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "target_kind",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "target_ref",
+          "type": "TEXT",
+          "nullable": false,
+          "comment": "Empty for database-level metadata. Resource and principal references include kind, authority, and ID."
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_reference_1",
+          "def": "PRIMARY KEY (target_kind, target_ref)",
+          "table": "reference",
+          "columns": [
+            "target_kind",
+            "target_ref"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (target_kind IN ('tenant', 'resource', 'principal'))",
+          "table": "reference",
+          "columns": [
+            "target_kind"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((target_kind = 'tenant') = (target_ref = ''))",
+          "table": "reference",
+          "columns": [
+            "target_kind",
+            "target_ref"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (target_kind, target_ref, current_property_id) REFERENCES reference_property (target_kind, target_ref, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "reference",
+          "referenced_table": "reference_property",
+          "columns": [
+            "target_kind",
+            "target_ref",
+            "current_property_id"
+          ],
+          "referenced_columns": [
+            "target_kind",
+            "target_ref",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_reference_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (target_kind, target_ref)",
+          "table": "reference",
+          "columns": [
+            "target_kind",
+            "target_ref"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE reference (target_kind TEXT NOT NULL CHECK (target_kind IN ('tenant', 'resource', 'principal')), target_ref TEXT NOT NULL, current_property_id TEXT, CHECK ((target_kind = 'tenant') = (target_ref = '')), PRIMARY KEY (target_kind, target_ref), FOREIGN KEY (target_kind, target_ref, current_property_id) REFERENCES reference_property (target_kind, target_ref, id))"
+    },
+    {
+      "name": "reference_property",
+      "type": "table",
+      "comment": "Immutable snapshot of a reference’s scoped properties.",
+      "columns": [
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "created_by_transaction_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "metadata_json",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "target_kind",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "target_ref",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_reference_property_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "reference_property",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_reference_property_2",
+          "def": "UNIQUE (target_kind, target_ref, id)",
+          "table": "reference_property",
+          "columns": [
+            "target_kind",
+            "target_ref",
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (json_valid(metadata_json))",
+          "table": "reference_property",
+          "columns": [
+            "metadata_json"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (target_kind, target_ref) REFERENCES reference (target_kind, target_ref) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "reference_property",
+          "referenced_table": "reference",
+          "columns": [
+            "target_kind",
+            "target_ref"
+          ],
+          "referenced_columns": [
+            "target_kind",
+            "target_ref"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "reference_property",
+          "referenced_table": "transaction",
+          "columns": [
+            "created_by_transaction_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_reference_property_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "reference_property",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_reference_property_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (target_kind, target_ref, id)",
+          "table": "reference_property",
+          "columns": [
+            "target_kind",
+            "target_ref",
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE reference_property (id TEXT PRIMARY KEY NOT NULL, target_kind TEXT NOT NULL, target_ref TEXT NOT NULL, metadata_json TEXT NOT NULL CHECK (json_valid(metadata_json)), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (target_kind, target_ref, id), FOREIGN KEY (target_kind, target_ref) REFERENCES reference (target_kind, target_ref))"
+    },
+    {
+      "name": "relationship",
+      "type": "table",
+      "comment": "Stable tuple and its current state. External references require no master rows.",
+      "columns": [
+        {
+          "name": "authorization_model_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "current_property_id",
+          "type": "TEXT",
+          "nullable": true,
+          "comment": "Null when a relationship has been revoked."
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "relation_key",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "subject_kind_key",
+          "type": "TEXT",
+          "nullable": false,
+          "comment": "Qualified name declared in the authorization model."
+        },
+        {
+          "name": "subject_ref",
+          "type": "TEXT",
+          "nullable": false,
+          "comment": "JSON pair of external authority and ID."
+        },
+        {
+          "name": "subject_relation_key",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "''"
+        },
+        {
+          "name": "target_kind_key",
+          "type": "TEXT",
+          "nullable": false,
+          "comment": "Qualified name declared in the authorization model."
+        },
+        {
+          "name": "target_ref",
+          "type": "TEXT",
+          "nullable": false,
+          "comment": "JSON pair of external authority and ID."
+        }
+      ],
+      "indexes": [
+        {
+          "name": "relationship_current_by_subject",
+          "def": "CREATE INDEX relationship_current_by_subject ON relationship (authorization_model_id, subject_kind_key, subject_ref, subject_relation_key) WHERE current_property_id IS NOT NULL",
+          "table": "relationship",
+          "columns": [
+            "authorization_model_id",
+            "subject_kind_key",
+            "subject_ref",
+            "subject_relation_key"
+          ]
+        },
+        {
+          "name": "relationship_current_by_target",
+          "def": "CREATE INDEX relationship_current_by_target ON relationship (authorization_model_id, target_kind_key, target_ref, relation_key) WHERE current_property_id IS NOT NULL",
+          "table": "relationship",
+          "columns": [
+            "authorization_model_id",
+            "target_kind_key",
+            "target_ref",
+            "relation_key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "relationship",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_2",
+          "def": "UNIQUE (authorization_model_id, target_kind_key, target_ref, relation_key, subject_kind_key, subject_ref, subject_relation_key)",
+          "table": "relationship",
+          "columns": [
+            "authorization_model_id",
+            "target_kind_key",
+            "target_ref",
+            "relation_key",
+            "subject_kind_key",
+            "subject_ref",
+            "subject_relation_key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_3",
+          "def": "UNIQUE (id, authorization_model_id)",
+          "table": "relationship",
+          "columns": [
+            "id",
+            "authorization_model_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (id, current_property_id) REFERENCES relationship_property (relationship_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "relationship",
+          "referenced_table": "relationship_property",
+          "columns": [
+            "id",
+            "current_property_id"
+          ],
+          "referenced_columns": [
+            "relationship_id",
+            "id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "relationship",
+          "referenced_table": "authorization_model",
+          "columns": [
+            "authorization_model_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "relationship",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (authorization_model_id, target_kind_key, target_ref, relation_key, subject_kind_key, subject_ref, subject_relation_key)",
+          "table": "relationship",
+          "columns": [
+            "authorization_model_id",
+            "target_kind_key",
+            "target_ref",
+            "relation_key",
+            "subject_kind_key",
+            "subject_ref",
+            "subject_relation_key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_3",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id, authorization_model_id)",
+          "table": "relationship",
+          "columns": [
+            "id",
+            "authorization_model_id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE relationship (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), target_kind_key TEXT NOT NULL, target_ref TEXT NOT NULL, relation_key TEXT NOT NULL, subject_kind_key TEXT NOT NULL, subject_ref TEXT NOT NULL, subject_relation_key TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, current_property_id TEXT, UNIQUE (authorization_model_id, target_kind_key, target_ref, relation_key, subject_kind_key, subject_ref, subject_relation_key), UNIQUE (id, authorization_model_id), FOREIGN KEY (id, current_property_id) REFERENCES relationship_property (relationship_id, id))"
+    },
+    {
+      "name": "relationship_property",
+      "type": "table",
+      "comment": "Immutable granted state, including scoped metadata.",
+      "columns": [
+        {
+          "name": "authorization_model_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "created_by_transaction_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "guarded_by_property_id",
+          "type": "TEXT",
+          "nullable": false,
+          "comment": "Exact policy property that admitted the grant."
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "metadata_json",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "'[]'"
+        },
+        {
+          "name": "relationship_id",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "relationship_property_history",
+          "def": "CREATE INDEX relationship_property_history ON relationship_property (relationship_id, created_at, id)",
+          "table": "relationship_property",
+          "columns": [
+            "relationship_id",
+            "created_at",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_property_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "relationship_property",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_property_2",
+          "def": "UNIQUE (relationship_id, id)",
+          "table": "relationship_property",
+          "columns": [
+            "relationship_id",
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (json_valid(metadata_json))",
+          "table": "relationship_property",
+          "columns": [
+            "metadata_json"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (authorization_model_id, guarded_by_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "relationship_property",
+          "referenced_table": "authorization_model_property",
+          "columns": [
+            "authorization_model_id",
+            "guarded_by_property_id"
+          ],
+          "referenced_columns": [
+            "authorization_model_id",
+            "id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (relationship_id, authorization_model_id) REFERENCES relationship (id, authorization_model_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "relationship_property",
+          "referenced_table": "relationship",
+          "columns": [
+            "relationship_id",
+            "authorization_model_id"
+          ],
+          "referenced_columns": [
+            "id",
+            "authorization_model_id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 2)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "relationship_property",
+          "referenced_table": "transaction",
+          "columns": [
+            "created_by_transaction_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_property_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "relationship_property",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_property_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (relationship_id, id)",
+          "table": "relationship_property",
+          "columns": [
+            "relationship_id",
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE relationship_property (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL, authorization_model_id TEXT NOT NULL, guarded_by_property_id TEXT NOT NULL, metadata_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(metadata_json)), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id), UNIQUE (relationship_id, id), FOREIGN KEY (relationship_id, authorization_model_id) REFERENCES relationship (id, authorization_model_id), FOREIGN KEY (authorization_model_id, guarded_by_property_id) REFERENCES authorization_model_property (authorization_model_id, id))"
+    },
+    {
+      "name": "relationship_tombstone",
+      "type": "table",
+      "comment": "Immutable revocation event.",
+      "columns": [
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "created_by_transaction_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "relationship_id",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "relationship_tombstone_history",
+          "def": "CREATE INDEX relationship_tombstone_history ON relationship_tombstone (relationship_id, created_at, id)",
+          "table": "relationship_tombstone",
+          "columns": [
+            "relationship_id",
+            "created_at",
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_tombstone_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "relationship_tombstone",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "relationship_tombstone",
+          "referenced_table": "transaction",
+          "columns": [
+            "created_by_transaction_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 1)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE",
+          "table": "relationship_tombstone",
+          "referenced_table": "relationship",
+          "columns": [
+            "relationship_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_relationship_tombstone_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "relationship_tombstone",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE relationship_tombstone (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL REFERENCES relationship (id), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id))"
+    },
+    {
+      "name": "schema_migration",
+      "type": "table",
+      "columns": [
+        {
+          "name": "checksum",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "INTEGER",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_schema_migration_1",
+          "def": "UNIQUE (id)",
+          "table": "schema_migration",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "position",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (position)",
+          "table": "schema_migration",
+          "columns": [
+            "position"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_schema_migration_1",
+          "type": "UNIQUE",
+          "def": "UNIQUE (id)",
+          "table": "schema_migration",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE schema_migration (position INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, checksum TEXT NOT NULL)"
+    },
+    {
+      "name": "transaction",
+      "type": "table",
+      "comment": "Committed state change with caller and replay context.",
+      "columns": [
+        {
+          "name": "actor_ref",
+          "type": "TEXT",
+          "nullable": false,
+          "comment": "JSON tuple of caller kind, authority, and ID."
+        },
+        {
+          "name": "client_ref",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "''",
+          "comment": "JSON tuple of client kind, authority, and ID, or the empty string."
+        },
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "idempotency_key",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "intent_json",
+          "type": "TEXT",
+          "nullable": true,
+          "comment": "Normalized command used to compare retries."
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_transaction_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "transaction",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_transaction_2",
+          "def": "UNIQUE (actor_ref, client_ref, idempotency_key)",
+          "table": "transaction",
+          "columns": [
+            "actor_ref",
+            "client_ref",
+            "idempotency_key"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (intent_json IS NULL OR json_valid(intent_json))",
+          "table": "transaction",
+          "columns": [
+            "intent_json"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK ((idempotency_key IS NULL) = (intent_json IS NULL))",
+          "table": "transaction",
+          "columns": [
+            "id",
+            "idempotency_key",
+            "intent_json"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_transaction_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "transaction",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_transaction_2",
+          "type": "UNIQUE",
+          "def": "UNIQUE (actor_ref, client_ref, idempotency_key)",
+          "table": "transaction",
+          "columns": [
+            "actor_ref",
+            "client_ref",
+            "idempotency_key"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE \"transaction\" (id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, actor_ref TEXT NOT NULL, client_ref TEXT NOT NULL DEFAULT '', idempotency_key TEXT, intent_json TEXT CHECK (intent_json IS NULL OR json_valid(intent_json)), CHECK ((idempotency_key IS NULL) = (intent_json IS NULL)), UNIQUE (actor_ref, client_ref, idempotency_key))"
+    }
+  ],
+  "relations": [
+    {
+      "table": "authorization_model",
+      "columns": [
+        "id",
+        "current_property_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "authorization_model_property",
+      "parent_columns": [
+        "authorization_model_id",
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (id, current_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "authorization_model_property",
+      "columns": [
+        "authorization_model_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "authorization_model",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "authorization_model_property",
+      "columns": [
+        "created_by_transaction_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "transaction",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "authorization_model_tombstone",
+      "columns": [
+        "authorization_model_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "authorization_model",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "authorization_model_tombstone",
+      "columns": [
+        "created_by_transaction_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "transaction",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "reference",
+      "columns": [
+        "target_kind",
+        "target_ref",
+        "current_property_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "reference_property",
+      "parent_columns": [
+        "target_kind",
+        "target_ref",
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (target_kind, target_ref, current_property_id) REFERENCES reference_property (target_kind, target_ref, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "reference_property",
+      "columns": [
+        "target_kind",
+        "target_ref"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "reference",
+      "parent_columns": [
+        "target_kind",
+        "target_ref"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (target_kind, target_ref) REFERENCES reference (target_kind, target_ref) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "reference_property",
+      "columns": [
+        "created_by_transaction_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "transaction",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "relationship",
+      "columns": [
+        "authorization_model_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "authorization_model",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "relationship",
+      "columns": [
+        "id",
+        "current_property_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "relationship_property",
+      "parent_columns": [
+        "relationship_id",
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (id, current_property_id) REFERENCES relationship_property (relationship_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "relationship_property",
+      "columns": [
+        "authorization_model_id",
+        "guarded_by_property_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "authorization_model_property",
+      "parent_columns": [
+        "authorization_model_id",
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (authorization_model_id, guarded_by_property_id) REFERENCES authorization_model_property (authorization_model_id, id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "relationship_property",
+      "columns": [
+        "relationship_id",
+        "authorization_model_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "relationship",
+      "parent_columns": [
+        "id",
+        "authorization_model_id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (relationship_id, authorization_model_id) REFERENCES relationship (id, authorization_model_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "relationship_property",
+      "columns": [
+        "created_by_transaction_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "transaction",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "relationship_tombstone",
+      "columns": [
+        "relationship_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "relationship",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (relationship_id) REFERENCES relationship (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    },
+    {
+      "table": "relationship_tombstone",
+      "columns": [
+        "created_by_transaction_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "transaction",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

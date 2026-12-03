@@ -1,0 +1,11 @@
+{:paths ["dev"]
+ :tasks {:requires ([babashka.process :refer [shell]]
+                    [credric.db-tasks :as tasks])
+         test {:doc "Run the TursoDB tests"
+               :task (shell "clojure" "-M:test")}
+         erd {:doc "Generate docs/db from a fresh migrated Turso database"
+              :task (tasks/erd false)}
+         erd-check {:doc "Fail if docs/db differs from the migrated schema"
+                    :task (tasks/erd true)}
+         check {:doc "Run database tests and check the generated ERD"
+                :depends [test erd-check]}}}
