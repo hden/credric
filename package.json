@@ -1,0 +1,7 @@
+{
+  "name": "credric-dev-tools",
+  "private": true,
+  "devDependencies": {
+    "@chrisoakman/standard-clojure-style": "0.29.0"
+  }
+}
