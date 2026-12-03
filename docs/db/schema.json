@@ -866,58 +866,6 @@
       "def": "CREATE TABLE relationship_tombstone (id TEXT PRIMARY KEY NOT NULL, relationship_id TEXT NOT NULL REFERENCES relationship (id), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES \"transaction\" (id))"
     },
     {
-      "name": "schema_migration",
-      "type": "table",
-      "columns": [
-        {
-          "name": "checksum",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "id",
-          "type": "TEXT",
-          "nullable": false
-        },
-        {
-          "name": "position",
-          "type": "INTEGER",
-          "nullable": true
-        }
-      ],
-      "indexes": [
-        {
-          "name": "sqlite_autoindex_schema_migration_1",
-          "def": "UNIQUE (id)",
-          "table": "schema_migration",
-          "columns": [
-            "id"
-          ]
-        }
-      ],
-      "constraints": [
-        {
-          "name": "position",
-          "type": "PRIMARY KEY",
-          "def": "PRIMARY KEY (position)",
-          "table": "schema_migration",
-          "columns": [
-            "position"
-          ]
-        },
-        {
-          "name": "sqlite_autoindex_schema_migration_1",
-          "type": "UNIQUE",
-          "def": "UNIQUE (id)",
-          "table": "schema_migration",
-          "columns": [
-            "id"
-          ]
-        }
-      ],
-      "def": "CREATE TABLE schema_migration (position INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, checksum TEXT NOT NULL)"
-    },
-    {
       "name": "transaction",
       "type": "table",
       "comment": "Committed state change with caller and replay context.",

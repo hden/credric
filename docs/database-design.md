@@ -7,4 +7,6 @@
 
 The [generated ERD](db/README.md) describes the physical schema. Regenerate it with `bb erd`.
 
-With JDK 25, Clojure CLI, Babashka, and tbls 1.97.0 installed, `bb check` verifies migrations and the generated ERD on TursoDB.
+`resources/schema.sql` initializes a new database. Tests and ERD generation load it into fresh TursoDB files.
+
+`bb check` verifies weak-reference traversal, property ownership, and revocation history, then checks for ERD drift. The toolchain is JDK 25, Clojure CLI, Babashka, and tbls 1.97.0.

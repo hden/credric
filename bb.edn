@@ -3,9 +3,9 @@
                     [credric.db-tasks :as tasks])
          test {:doc "Run the TursoDB tests"
                :task (shell "clojure" "-M:test")}
-         erd {:doc "Generate docs/db from a fresh migrated Turso database"
+         erd {:doc "Generate docs/db from a fresh Turso database"
               :task (tasks/erd false)}
-         erd-check {:doc "Fail if docs/db differs from the migrated schema"
+         erd-check {:doc "Fail if docs/db differs from the initial schema"
                     :task (tasks/erd true)}
          check {:doc "Run database tests and check the generated ERD"
                 :depends [test erd-check]}}}

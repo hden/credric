@@ -12,7 +12,6 @@
 | [relationship](relationship.md) | 10 | Stable tuple and its current state. External references require no master rows. | table |
 | [relationship_property](relationship_property.md) | 7 | Immutable granted state, including scoped metadata. | table |
 | [relationship_tombstone](relationship_tombstone.md) | 4 | Immutable revocation event. | table |
-| [schema_migration](schema_migration.md) | 3 |  | table |
 | [transaction](transaction.md) | 6 | Committed state change with caller and replay context. | table |
 
 ## Relations
@@ -94,11 +93,6 @@ erDiagram
   TEXT created_by_transaction_id FK
   TEXT id PK
   TEXT relationship_id FK
-}
-"schema_migration" {
-  TEXT checksum
-  TEXT id
-  INTEGER position
 }
 "transaction" {
   TEXT actor_ref
