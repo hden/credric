@@ -7,6 +7,8 @@
 
 The [generated ERD](db/README.md) describes the physical schema. Regenerate it with `bb erd`.
 
-`resources/schema.sql` initializes a new database. Tests and ERD generation load it into fresh TursoDB files.
+`resources/schema.sql` initializes a new TursoDB. Tests copy a checkpointed image of that schema into a private file per test. ERD generation reads a fresh database initialized from the same SQL.
 
-`bb check` verifies weak-reference traversal, property ownership, and revocation history, then checks for ERD drift. The toolchain is JDK 25, Clojure CLI, Babashka, and tbls 1.97.0.
+The Turso adapter owns the JDBC connection and transaction mechanics. The caller chooses the tenant file and the work that belongs in each transaction. Adapter operations take a connection and an argument map.
+
+`bb check` verifies weak-reference traversal, property ownership, revocation history, and rollback of state and audit together, then checks for ERD drift. The toolchain is JDK 25, Clojure CLI, Babashka, and tbls 1.97.0.

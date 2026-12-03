@@ -1,23 +1,12 @@
 (ns credric.schema-test
   (:require
-   [clojure.java.io :as io]
    [clojure.test :refer [deftest is testing]]
-   [credric.db :as db]
-   [credric.schema-docs :as schema])
+   [credric.adapter.turso.core :as turso]
+   [credric.test-data.turso :as test-data])
   (:import
-   (java.nio.file Files)
-   (java.nio.file.attribute FileAttribute)
    (java.sql SQLException)))
 
-(defn- with-tenant-files [f]
-  (let [directory (.toFile (Files/createTempDirectory "credric-turso-" (make-array FileAttribute 0)))]
-    (try
-      (f #(str (io/file directory %)))
-      (finally
-        (doseq [file (reverse (file-seq directory))]
-          (io/delete-file file))))))
-
-(defn- insert-link! [execute! id target-kind target relation subject-kind subject subject-relation]
+(defn- insert-link! [execute! [id target-kind target relation subject-kind subject subject-relation]]
   (let [property (str id "-property")]
     (execute!
       ["INSERT INTO relationship (id, authorization_model_id, target_kind_key, target_ref, relation_key,
@@ -62,71 +51,87 @@
              VALUES (?, ?, '{}', 'now', 'put')" (str id "-property") id]))
 
 (deftest current-and-guard-pointers-stay-with-their-owners
-  (with-tenant-files
-    (fn [file]
-      (with-open [connection (db/connect (file "pointers.db"))]
-        (schema/install-schema! connection)
-        (let [{:keys [with-write-transaction]} (db/capabilities connection)]
-          (with-write-transaction
-            (fn [{:keys [execute!]}]
+  (test-data/with-tenant-db
+    {:run
+     (fn [connection]
+       (turso/with-write-transaction! connection
+         {:run
+          (fn [transaction]
+            (let [execute! #(turso/execute! transaction {:statement %})]
               (execute! ["INSERT INTO \"transaction\" (id, created_at, actor_ref) VALUES ('put', 'now', 'editor')"])
               (insert-model! execute! "model")
               (insert-model! execute! "other")
-              (insert-link! execute! "first" "docs/report" "report" "docs/parent" "docs/folder" "folder" "")
-              (insert-link! execute! "second" "docs/report" "another" "docs/parent" "docs/folder" "folder" ""))))
-        (testing "an atom's current property belongs to that atom"
-          (is (thrown? SQLException
-                       (db/execute! connection
-                         ["UPDATE relationship SET current_property_id = 'second-property' WHERE id = 'first'"])))
-          (is (thrown? SQLException
-                       (db/execute! connection
-                         ["UPDATE authorization_model SET current_property_id = 'other-property' WHERE id = 'model'"]))))
-        (testing "a relationship property is guarded by a property of its own authorization model"
-          (is (thrown? SQLException
-                       (db/execute! connection
-                         ["INSERT INTO relationship_property
-                               (id, relationship_id, authorization_model_id, guarded_by_property_id,
-                                created_at, created_by_transaction_id)
-                           VALUES ('bad-guard', 'first', 'model', 'other-property', 'now', 'put')"]))))))))
+              (insert-link! execute! ["first" "docs/report" "report" "docs/parent" "docs/folder" "folder" ""])
+              (insert-link! execute! ["second" "docs/report" "another" "docs/parent" "docs/folder" "folder" ""])))})
+       (testing "an atom's current property belongs to that atom"
+         (is (thrown? SQLException
+                      (turso/execute! connection
+                        {:statement ["UPDATE relationship SET current_property_id = 'second-property' WHERE id = 'first'"]})))
+         (is (thrown? SQLException
+                      (turso/execute! connection
+                        {:statement ["UPDATE authorization_model SET current_property_id = 'other-property' WHERE id = 'model'"]}))))
+       (testing "a relationship property is guarded by a property of its own authorization model"
+         (is (thrown? SQLException
+                      (turso/execute! connection
+                        {:statement ["INSERT INTO relationship_property
+                                        (id, relationship_id, authorization_model_id, guarded_by_property_id,
+                                         created_at, created_by_transaction_id)
+                                      VALUES ('bad-guard', 'first', 'model', 'other-property', 'now', 'put')"]})))))}))
 
 (deftest hierarchy-uses-active-relationship-properties-without-reference-rows
-  (with-tenant-files
-    (fn [file]
-      (with-open [connection (db/connect (file "hierarchy.db"))]
-        (schema/install-schema! connection)
-        (let [{:keys [with-write-transaction]} (db/capabilities connection)
-              reachable #(into #{} (map :ref) (db/query! connection [%]))]
-          (with-write-transaction
-            (fn [{:keys [execute!]}]
-              (execute! ["INSERT INTO \"transaction\" (id, created_at, actor_ref) VALUES ('put', 'now', 'editor')"])
-              (insert-model! execute! "model")
-              (doseq [link [["report-parent" "docs/report" "report" "docs/parent" "docs/folder" "folder" ""]
-                            ["folder-parent" "docs/folder" "folder" "docs/parent" "docs/folder" "root" ""]
-                            ["parent-cycle" "docs/folder" "root" "docs/parent" "docs/folder" "folder" ""]
-                            ["member-set" "team/group" "parent" "team/member" "team/group" "child" "team/member"]
-                            ["group-cycle" "team/group" "child" "team/member" "team/group" "parent" "team/member"]
-                            ["member" "team/group" "child" "team/member" "id/user" "aya" ""]]]
-                (apply insert-link! execute! link))))
-          (is (= #{"report" "folder" "root"} (reachable ancestors-sql)))
-          (is (= #{"aya"} (reachable members-sql)))
-          (is (empty? (db/query! connection ["SELECT target_ref FROM reference"])))
-          (with-write-transaction
-            (fn [{:keys [execute!]}]
-              (execute! ["INSERT INTO \"transaction\" (id, created_at, actor_ref) VALUES ('revoke', 'later', 'revoker')"])
-              (execute! ["INSERT INTO relationship_tombstone (id, relationship_id, created_at, created_by_transaction_id)
-                           VALUES ('folder-removed', 'folder-parent', 'later', 'revoke'),
-                                  ('member-removed', 'member', 'later', 'revoke')"])
-              (execute! ["UPDATE relationship SET current_property_id = NULL WHERE id IN ('folder-parent', 'member')"])))
-          (is (= #{"report" "folder"} (reachable ancestors-sql)))
-          (is (empty? (reachable members-sql)))
-          (testing "revocation leaves both the grant and its tombstone attributable"
-            (is (= [{:actor_ref "editor"}]
-                   (db/query! connection
-                     ["SELECT t.actor_ref FROM relationship_property p
-                       JOIN \"transaction\" t ON t.id = p.created_by_transaction_id
-                       WHERE p.relationship_id = 'folder-parent'"])))
-            (is (= [{:actor_ref "revoker"}]
-                   (db/query! connection
-                     ["SELECT t.actor_ref FROM relationship_tombstone p
-                       JOIN \"transaction\" t ON t.id = p.created_by_transaction_id
-                       WHERE p.relationship_id = 'folder-parent'"])))))))))
+  (test-data/with-tenant-db
+    {:run
+     (fn [connection]
+       (let [query     #(turso/query connection {:statement [%]})
+             reachable #(into #{} (map :ref) (query %))]
+         (turso/with-write-transaction! connection
+           {:run
+            (fn [transaction]
+              (let [execute! #(turso/execute! transaction {:statement %})]
+                (execute! ["INSERT INTO \"transaction\" (id, created_at, actor_ref) VALUES ('put', 'now', 'editor')"])
+                (insert-model! execute! "model")
+                (doseq [link [["report-parent" "docs/report" "report" "docs/parent" "docs/folder" "folder" ""]
+                              ["folder-parent" "docs/folder" "folder" "docs/parent" "docs/folder" "root" ""]
+                              ["parent-cycle" "docs/folder" "root" "docs/parent" "docs/folder" "folder" ""]
+                              ["member-set" "team/group" "parent" "team/member" "team/group" "child" "team/member"]
+                              ["group-cycle" "team/group" "child" "team/member" "team/group" "parent" "team/member"]
+                              ["member" "team/group" "child" "team/member" "id/user" "aya" ""]]]
+                  (insert-link! execute! link))))})
+         (is (= #{"report" "folder" "root"} (reachable ancestors-sql)))
+         (is (= #{"aya"} (reachable members-sql)))
+         (is (empty? (query "SELECT target_ref FROM reference")))
+         (turso/with-write-transaction! connection
+           {:run
+            (fn [transaction]
+              (let [execute! #(turso/execute! transaction {:statement %})]
+                (execute! ["INSERT INTO \"transaction\" (id, created_at, actor_ref) VALUES ('revoke', 'later', 'revoker')"])
+                (execute! ["INSERT INTO relationship_tombstone (id, relationship_id, created_at, created_by_transaction_id)
+                            VALUES ('folder-removed', 'folder-parent', 'later', 'revoke'),
+                                   ('member-removed', 'member', 'later', 'revoke')"])
+                (execute! ["UPDATE relationship SET current_property_id = NULL WHERE id IN ('folder-parent', 'member')"])))})
+         (is (= #{"report" "folder"} (reachable ancestors-sql)))
+         (is (empty? (reachable members-sql)))
+         (testing "revocation leaves both the grant and its tombstone attributable"
+           (is (= [{:actor_ref "editor"}]
+                  (query "SELECT t.actor_ref FROM relationship_property p
+                            JOIN \"transaction\" t ON t.id = p.created_by_transaction_id
+                           WHERE p.relationship_id = 'folder-parent'")))
+           (is (= [{:actor_ref "revoker"}]
+                  (query "SELECT t.actor_ref FROM relationship_tombstone p
+                            JOIN \"transaction\" t ON t.id = p.created_by_transaction_id
+                           WHERE p.relationship_id = 'folder-parent'"))))))}))
+
+(deftest rejected-write-leaves-neither-state-nor-audit-entry
+  (test-data/with-tenant-db
+    {:run
+     (fn [connection]
+       (is (thrown? SQLException
+                    (turso/with-write-transaction! connection
+                      {:run
+                       (fn [transaction]
+                         (let [execute! #(turso/execute! transaction {:statement %})]
+                           (execute! ["INSERT INTO \"transaction\" (id, created_at, actor_ref) VALUES ('put', 'now', 'editor')"])
+                           (insert-model! execute! "model")
+                           (execute! ["UPDATE authorization_model SET current_property_id = 'missing' WHERE id = 'model'"])))})))
+       (is (empty? (turso/query connection {:statement ["SELECT id FROM authorization_model"]})))
+       (is (empty? (turso/query connection {:statement ["SELECT id FROM \"transaction\""]}))))}))

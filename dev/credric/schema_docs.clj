@@ -2,19 +2,21 @@
   (:require
    [clojure.java.io :as io]
    [clojure.string :as str]
-   [credric.db :as db]))
+   [credric.adapter.turso.core :as turso]))
 
-(defn install-schema!
-  "Load the initial schema into a fresh TursoDB for tests or ERD generation."
-  [connection]
-  (let [ddl (slurp (io/resource "schema.sql") :encoding "UTF-8")
-        {:keys [with-write-transaction]} (db/capabilities connection)]
-    (with-write-transaction
-      (fn [{:keys [execute!]}]
-        (doseq [statement (str/split ddl #"(?m)^--;;[ \t]*$")]
-          (execute! [(str/trim statement)]))))))
+(defn create-database!
+  "Load the initial schema into a fresh TursoDB and checkpoint it before closing."
+  [{:keys [database-file]}]
+  (let [ddl        (slurp (io/resource "schema.sql") :encoding "UTF-8")
+        statements (str/split ddl #"(?m)^--;;[ \t]*$")]
+    (turso/with-connection
+      {:database-file database-file
+       :run (fn [connection]
+              (turso/with-write-transaction! connection
+                {:run (fn [transaction]
+                        (doseq [statement statements]
+                          (turso/execute! transaction {:statement [(str/trim statement)]})))})
+              (turso/execute! connection {:statement ["PRAGMA wal_checkpoint(TRUNCATE)"]}))})))
 
 (defn -main [database-file]
-  (with-open [connection (db/connect database-file)]
-    (install-schema! connection)
-    (db/execute! connection ["PRAGMA wal_checkpoint(TRUNCATE)"])))
+  (create-database! {:database-file database-file}))
