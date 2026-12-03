@@ -22,7 +22,7 @@ CREATE TABLE authorization_model (
 CREATE TABLE authorization_model_property (
     id TEXT PRIMARY KEY NOT NULL,
     authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id),
-    definition_json TEXT NOT NULL,
+    definition_json TEXT NOT NULL CHECK (json_valid(definition_json)),
     metadata_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(metadata_json)),
     created_at TEXT NOT NULL,
     created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id),

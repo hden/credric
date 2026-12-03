@@ -1,10 +1,19 @@
 (ns credric.schema-test
   (:require
    [clojure.test :refer [deftest is testing]]
+   [cognitect.anomalies :as-alias anomaly]
    [credric.adapter.turso.core :as turso]
-   [credric.test-data.turso :as test-data])
-  (:import
-   (java.sql SQLException)))
+   [credric.test-data.turso :as test-data]))
+
+(defn- anomaly-data [run]
+  (try
+    (run)
+    nil
+    (catch clojure.lang.ExceptionInfo failure
+      (ex-data failure))))
+
+(defn- rejected? [run]
+  (= ::anomaly/incorrect (::anomaly/category (anomaly-data run))))
 
 (defn- insert-link! [execute! [id target-kind target relation subject-kind subject subject-relation]]
   (let [property (str id "-property")]
@@ -64,19 +73,19 @@
               (insert-link! execute! ["first" "docs/report" "report" "docs/parent" "docs/folder" "folder" ""])
               (insert-link! execute! ["second" "docs/report" "another" "docs/parent" "docs/folder" "folder" ""])))})
        (testing "an atom's current property belongs to that atom"
-         (is (thrown? SQLException
-                      (turso/execute! connection
-                        {:statement ["UPDATE relationship SET current_property_id = 'second-property' WHERE id = 'first'"]})))
-         (is (thrown? SQLException
-                      (turso/execute! connection
-                        {:statement ["UPDATE authorization_model SET current_property_id = 'other-property' WHERE id = 'model'"]}))))
+         (is (rejected?
+               #(turso/execute! connection
+                  {:statement ["UPDATE relationship SET current_property_id = 'second-property' WHERE id = 'first'"]})))
+         (is (rejected?
+               #(turso/execute! connection
+                  {:statement ["UPDATE authorization_model SET current_property_id = 'other-property' WHERE id = 'model'"]}))))
        (testing "a relationship property is guarded by a property of its own authorization model"
-         (is (thrown? SQLException
-                      (turso/execute! connection
-                        {:statement ["INSERT INTO relationship_property
-                                        (id, relationship_id, authorization_model_id, guarded_by_property_id,
-                                         created_at, created_by_transaction_id)
-                                      VALUES ('bad-guard', 'first', 'model', 'other-property', 'now', 'put')"]})))))}))
+         (is (rejected?
+               #(turso/execute! connection
+                  {:statement ["INSERT INTO relationship_property
+                                  (id, relationship_id, authorization_model_id, guarded_by_property_id,
+                                   created_at, created_by_transaction_id)
+                                VALUES ('bad-guard', 'first', 'model', 'other-property', 'now', 'put')"]})))))}))
 
 (deftest hierarchy-uses-active-relationship-properties-without-reference-rows
   (test-data/with-tenant-db
@@ -133,13 +142,52 @@
   (test-data/with-tenant-db
     {:run
      (fn [{:keys [connection]}]
-       (is (thrown? SQLException
-                    (turso/with-write-transaction! connection
-                      {:run
-                       (fn [transaction]
+       (is (rejected?
+             (fn []
+               (turso/with-write-transaction! connection
+                 {:run (fn [transaction]
                          (let [execute! #(turso/execute! transaction {:statement %})]
                            (execute! ["INSERT INTO \"transaction\" (id, created_at, actor_ref) VALUES ('put', 'now', 'editor')"])
                            (insert-model! execute! "model")
-                           (execute! ["UPDATE authorization_model SET current_property_id = 'missing' WHERE id = 'model'"])))})))
+                           (execute! ["UPDATE authorization_model SET current_property_id = 'missing' WHERE id = 'model'"])))}))))
        (is (empty? (turso/query connection {:statement ["SELECT id FROM authorization_model WHERE id = ?" "model"]})))
        (is (empty? (turso/query connection {:statement ["SELECT id FROM \"transaction\" WHERE id = ?" "put"]}))))}))
+
+(deftest model-property-rejects-malformed-json
+  (test-data/with-tenant-db
+    {:run
+     (fn [{:keys [connection]}]
+       (let [execute! #(turso/execute! connection {:statement %})]
+         (execute! ["INSERT INTO \"transaction\" (id, created_at, actor_ref) VALUES ('put', 'now', 'editor')"])
+         (execute! ["INSERT INTO authorization_model (id, created_at) VALUES ('model', 'now')"])
+         (let [error (anomaly-data
+                       #(execute! ["INSERT INTO authorization_model_property
+                                       (id, authorization_model_id, definition_json, created_at, created_by_transaction_id)
+                                     VALUES ('bad-definition', 'model', ?, 'now', 'put')" "not-json"]))]
+           (is (= ::anomaly/incorrect (::anomaly/category error)))
+           (is (string? (::anomaly/message error))))))}))
+
+(deftest callback-error-rolls-back-before-the-next-write
+  (test-data/with-tenant-db
+    {:run
+     (fn [{:keys [connection]}]
+       (let [failure (AssertionError. "rejected by callback")]
+         (is (identical?
+               failure
+               (try
+                 (turso/with-write-transaction! connection
+                   {:run (fn [transaction]
+                           (turso/execute! transaction
+                             {:statement ["INSERT INTO \"transaction\" (id, created_at, actor_ref)
+                                           VALUES ('rejected', 'now', 'editor')"]})
+                           (throw failure))})
+                 (catch AssertionError caught
+                   caught))))
+         (turso/with-write-transaction! connection
+           {:run (fn [transaction]
+                   (turso/execute! transaction
+                     {:statement ["INSERT INTO \"transaction\" (id, created_at, actor_ref)
+                                   VALUES ('accepted', 'now', 'editor')"]}))})
+         (is (= [{:id "accepted"}]
+                (turso/query connection
+                  {:statement ["SELECT id FROM \"transaction\" WHERE id IN ('accepted', 'rejected')"]})))))}))

@@ -3,13 +3,9 @@
          '[clojure.edn :as edn]
          '[clojure.string :as str])
 
-(defn- jdbc-outside-adapter? [{:keys [filename class call]}]
+(defn- jdbc-outside-adapter? [{:keys [filename class]}]
   (and (re-find #"^(java\.sql|javax\.sql|tech\.turso)\." class)
-       (not (str/starts-with? filename "src/credric/adapter/turso/"))
-       ;; The integration tests assert failures returned by the real driver.
-       (not (and (str/starts-with? filename "test/")
-                 (= "java.sql.SQLException" class)
-                 (not call)))))
+       (not (str/starts-with? filename "src/credric/adapter/turso/"))))
 
 (defn- uninstrumented-test-connection? [{:keys [filename to name]}]
   (and (str/starts-with? filename "test/")

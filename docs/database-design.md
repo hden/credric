@@ -11,7 +11,9 @@ The [generated ERD](db/README.md) describes the physical schema. Regenerate it w
 
 The Turso adapter owns the JDBC connection and transaction mechanics. The caller chooses the tenant file and the work that belongs in each transaction. Public adapter functions take `[arg-map]` or `[target arg-map]`. `with-connection` takes `[arg-map]`.
 
-The lint run used by CI and the Git hooks checks those signatures and flags JDBC class references outside the adapter. Integration tests may refer to `SQLException` to assert real driver failures.
+The adapter reports JDBC failures as exceptions with `cognitect.anomalies/category` and `cognitect.anomalies/message` in their data.
+
+The lint run used by CI and the Git hooks checks those signatures and flags JDBC class references outside the adapter.
 
 Kaocha checks the Turso query plan for every read through the tenant fixture. Table and full-index scans fail. Recursive work-table scans are allowed. Use a query budget on operations that process multiple rows. The hierarchy lookups each have a budget of one read.
 

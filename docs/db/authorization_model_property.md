@@ -8,7 +8,7 @@ Immutable policy definition read by the authorization evaluator.
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
-CREATE TABLE authorization_model_property (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), definition_json TEXT NOT NULL, metadata_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(metadata_json)), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id), UNIQUE (authorization_model_id, id))
+CREATE TABLE authorization_model_property (id TEXT PRIMARY KEY NOT NULL, authorization_model_id TEXT NOT NULL REFERENCES authorization_model (id), definition_json TEXT NOT NULL CHECK (json_valid(definition_json)), metadata_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(metadata_json)), created_at TEXT NOT NULL, created_by_transaction_id TEXT NOT NULL REFERENCES "transaction" (id), UNIQUE (authorization_model_id, id))
 ```
 
 </details>
@@ -28,6 +28,7 @@ CREATE TABLE authorization_model_property (id TEXT PRIMARY KEY NOT NULL, authori
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
+| - | CHECK | CHECK (json_valid(definition_json)) |
 | - | CHECK | CHECK (json_valid(metadata_json)) |
 | - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (created_by_transaction_id) REFERENCES transaction (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | - (Foreign key ID: 1) | FOREIGN KEY | FOREIGN KEY (authorization_model_id) REFERENCES authorization_model (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |

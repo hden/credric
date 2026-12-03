@@ -1,32 +1,78 @@
 (ns credric.adapter.turso.core
+  (:require
+   [cognitect.anomalies :as-alias anomaly])
   (:import
-   (java.sql Connection DriverManager PreparedStatement ResultSetMetaData SQLException)))
+   (java.lang AutoCloseable)
+   (java.sql Connection DriverManager PreparedStatement ResultSetMetaData SQLException)
+   (tech.turso.exceptions TursoException)))
 
-(deftype ^:private TenantConnection [^Connection jdbc inspect-query])
+(defn- anomaly-category [operation ^SQLException failure]
+  (let [code    (when (instance? TursoException failure)
+                  (.name (.getResultCode ^TursoException failure)))
+        message (or (.getMessage failure) "")]
+    (case code
+      ("SQLITE_BUSY" "SQLITE_LOCKED") ::anomaly/busy
+      "SQLITE_INTERRUPT" ::anomaly/interrupted
+      ("SQLITE_CONSTRAINT" "SQLITE_MISMATCH" "SQLITE_TOOBIG") ::anomaly/incorrect
+      ("SQLITE_PERM" "SQLITE_AUTH" "SQLITE_READONLY") ::anomaly/forbidden
+      ("SQLITE_CANTOPEN" "SQLITE_IOERR" "SQLITE_FULL") ::anomaly/unavailable
+      (cond
+        ;; Turso JDBC also reports step errors as uncoded SQLExceptions.
+        (re-find #"^step\(\) returned invalid result: tursoStepResult\{stepResultName=BUSY," message) ::anomaly/busy
+        (re-find #"^step\(\) returned invalid result: (?:CHECK|FOREIGN KEY|NOT NULL|PRIMARY KEY|UNIQUE) constraint failed"
+                 message) ::anomaly/incorrect
+        (= :connect operation) ::anomaly/unavailable
+        :else ::anomaly/fault))))
+
+(defn- sql-call [operation run]
+  (try
+    (run)
+    (catch SQLException failure
+      (let [category (anomaly-category operation failure)
+            message  (case category
+                       ::anomaly/busy "TursoDB is busy"
+                       ::anomaly/interrupted "TursoDB operation was interrupted"
+                       ::anomaly/incorrect "TursoDB rejected the statement"
+                       ::anomaly/forbidden "TursoDB denied the operation"
+                       ::anomaly/unavailable "TursoDB is unavailable"
+                       "TursoDB operation failed")]
+        (throw (ex-info message {::anomaly/category category
+                                 ::anomaly/message message
+                                 ::operation operation}
+                        failure))))))
+
+(deftype ^:private TenantConnection [^Connection jdbc inspect-query]
+  AutoCloseable
+  (close [_]
+    (sql-call :close #(.close jdbc))))
 
 (defn- bind! [^PreparedStatement statement parameters]
   (doseq [[index parameter] (map-indexed vector parameters)]
     (.setObject statement (inc index) parameter)))
 
 (defn execute! [^TenantConnection connection {:keys [statement]}]
-  (let [[sql & parameters] statement]
-    (with-open [prepared (.prepareStatement (.-jdbc connection) sql)]
-      (bind! prepared parameters)
-      (.execute prepared))))
+  (sql-call :execute
+    (fn []
+      (let [[sql & parameters] statement]
+        (with-open [prepared (.prepareStatement (.-jdbc connection) sql)]
+          (bind! prepared parameters)
+          (.execute prepared))))))
 
 (defn- query-rows [^Connection connection statement]
-  (let [[sql & parameters] statement]
-    (with-open [prepared (.prepareStatement connection sql)]
-      (bind! prepared parameters)
-      (with-open [result (.executeQuery prepared)]
-        (let [^ResultSetMetaData columns (.getMetaData result)]
-          (loop [rows []]
-            (if (.next result)
-              (recur (conj rows (into {}
-                                  (for [index (range 1 (inc (.getColumnCount columns)))]
-                                    [(keyword (.getColumnLabel columns index))
-                                     (.getObject result index)]))))
-              rows)))))))
+  (sql-call :query
+    (fn []
+      (let [[sql & parameters] statement]
+        (with-open [prepared (.prepareStatement connection sql)]
+          (bind! prepared parameters)
+          (with-open [result (.executeQuery prepared)]
+            (let [^ResultSetMetaData columns (.getMetaData result)]
+              (loop [rows []]
+                (if (.next result)
+                  (recur (conj rows (into {}
+                                      (for [index (range 1 (inc (.getColumnCount columns)))]
+                                        [(keyword (.getColumnLabel columns index))
+                                         (.getObject result index)]))))
+                  rows)))))))))
 
 (defn query [^TenantConnection connection {:keys [statement worktable]}]
   (let [jdbc (.-jdbc connection)]
@@ -40,10 +86,11 @@
 (defn with-connection
   "Open an exclusively owned tenant connection for the duration of run."
   [{:keys [database-file inspect-query run]}]
-  (with-open [jdbc (DriverManager/getConnection (str "jdbc:turso:" database-file))]
-    (let [connection (->TenantConnection jdbc inspect-query)]
-      (execute! connection {:statement ["PRAGMA foreign_keys = ON"]})
-      (run connection))))
+  (with-open [connection (->TenantConnection
+                           (sql-call :connect #(DriverManager/getConnection (str "jdbc:turso:" database-file)))
+                           inspect-query)]
+    (execute! connection {:statement ["PRAGMA foreign_keys = ON"]})
+    (run connection)))
 
 (defn with-write-transaction!
   "Run one synchronous write transaction on the caller's scoped connection."
@@ -53,9 +100,10 @@
     (let [result (run connection)]
       (execute! connection {:statement ["COMMIT"]})
       result)
-    (catch Exception failure
+    (catch Throwable failure
       (try
         (execute! connection {:statement ["ROLLBACK"]})
-        (catch SQLException rollback-failure
-          (.addSuppressed failure rollback-failure)))
+        (catch Throwable rollback-failure
+          (when-not (identical? failure rollback-failure)
+            (.addSuppressed failure rollback-failure))))
       (throw failure))))
