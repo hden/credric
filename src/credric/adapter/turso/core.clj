@@ -2,17 +2,19 @@
   (:import
    (java.sql Connection DriverManager PreparedStatement ResultSetMetaData SQLException)))
 
+(deftype ^:private TenantConnection [^Connection jdbc inspect-query])
+
 (defn- bind! [^PreparedStatement statement parameters]
   (doseq [[index parameter] (map-indexed vector parameters)]
     (.setObject statement (inc index) parameter)))
 
-(defn execute! [^Connection connection {:keys [statement]}]
+(defn execute! [^TenantConnection connection {:keys [statement]}]
   (let [[sql & parameters] statement]
-    (with-open [prepared (.prepareStatement connection sql)]
+    (with-open [prepared (.prepareStatement (.-jdbc connection) sql)]
       (bind! prepared parameters)
       (.execute prepared))))
 
-(defn query [^Connection connection {:keys [statement]}]
+(defn- query-rows [^Connection connection statement]
   (let [[sql & parameters] statement]
     (with-open [prepared (.prepareStatement connection sql)]
       (bind! prepared parameters)
@@ -26,12 +28,22 @@
                                      (.getObject result index)]))))
               rows)))))))
 
+(defn query [^TenantConnection connection {:keys [statement worktable]}]
+  (let [jdbc (.-jdbc connection)]
+    (when-let [inspect-query (.-inspect-query connection)]
+      (let [[sql & parameters] statement]
+        (inspect-query {:sql sql
+                        :worktable worktable
+                        :plan (query-rows jdbc (into [(str "EXPLAIN QUERY PLAN " sql)] parameters))})))
+    (query-rows jdbc statement)))
+
 (defn with-connection
   "Open an exclusively owned tenant connection for the duration of run."
-  [{:keys [database-file run]}]
-  (with-open [connection (DriverManager/getConnection (str "jdbc:turso:" database-file))]
-    (execute! connection {:statement ["PRAGMA foreign_keys = ON"]})
-    (run connection)))
+  [{:keys [database-file inspect-query run]}]
+  (with-open [jdbc (DriverManager/getConnection (str "jdbc:turso:" database-file))]
+    (let [connection (->TenantConnection jdbc inspect-query)]
+      (execute! connection {:statement ["PRAGMA foreign_keys = ON"]})
+      (run connection))))
 
 (defn with-write-transaction!
   "Run one synchronous write transaction on the caller's scoped connection."

@@ -13,4 +13,6 @@ The Turso adapter owns the JDBC connection and transaction mechanics. The caller
 
 The lint run used by CI and the Git hooks checks those signatures and flags JDBC class references outside the adapter. Integration tests may refer to `SQLException` to assert real driver failures.
 
-`bb check` verifies weak-reference traversal, property ownership, revocation history, and rollback of state and audit together, then checks for ERD drift. The toolchain is JDK 25, Clojure CLI, Babashka, and tbls 1.97.0.
+Kaocha checks the Turso query plan for every read through the tenant fixture. Table and full-index scans fail. Recursive work-table scans are allowed. Use a query budget on operations that process multiple rows. The hierarchy lookups each have a budget of one read.
+
+`bb check` runs the database tests and checks for ERD drift. The toolchain is JDK 25, Clojure CLI, Babashka, and tbls 1.97.0.

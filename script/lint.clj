@@ -11,19 +11,30 @@
                  (= "java.sql.SQLException" class)
                  (not call)))))
 
-(defn- check-jdbc-boundary! [opts paths]
+(defn- uninstrumented-test-connection? [{:keys [filename to name]}]
+  (and (str/starts-with? filename "test/")
+       (not= filename "test/credric/test_data/turso.clj")
+       (= 'credric.adapter.turso.core to)
+       (= 'with-connection name)))
+
+(defn- check-turso-boundaries! [opts paths]
   (let [config {:skip-lint true
                 :output {:format :edn}
                 :analysis {:java-class-usages true}}
         {:keys [analysis]} (-> (apply shell (assoc opts :out :string)
                                       "clj-kondo" "--config" (pr-str config) "--lint" paths)
                                :out edn/read-string)
-        violations (filter jdbc-outside-adapter? (:java-class-usages analysis))]
+        violations (concat
+                     (for [{:keys [class] :as usage} (:java-class-usages analysis)
+                           :when (jdbc-outside-adapter? usage)]
+                       (assoc usage :message (str class " belongs in src/credric/adapter/turso/")))
+                     (for [usage (:var-usages analysis)
+                           :when (uninstrumented-test-connection? usage)]
+                       (assoc usage :message "Use credric.test-data.turso/with-tenant-db for query plan checks")))]
     (when (seq violations)
       (binding [*out* *err*]
-        (doseq [{:keys [filename row col class]} (sort-by (juxt :filename :row :col) violations)]
-          (println (str filename ":" row ":" col ": error: " class
-                        " belongs in src/credric/adapter/turso/"))))
+        (doseq [{:keys [filename row col message]} (sort-by (juxt :filename :row :col) (distinct violations))]
+          (println (str filename ":" row ":" col ": error: " message))))
       (System/exit 1))))
 
 (let [mode (first *command-line-args*)
@@ -41,5 +52,5 @@
   (when (seq paths)
     (when-not mode
       (apply shell opts "clj-kondo" "--lint" paths)
-      (check-jdbc-boundary! opts paths))
+      (check-turso-boundaries! opts paths))
     (apply shell opts "npm" "exec" "--offline" "--" "standard-clj" (or mode "check") paths)))

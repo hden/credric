@@ -53,7 +53,7 @@
 (deftest current-and-guard-pointers-stay-with-their-owners
   (test-data/with-tenant-db
     {:run
-     (fn [connection]
+     (fn [{:keys [connection]}]
        (turso/with-write-transaction! connection
          {:run
           (fn [transaction]
@@ -81,9 +81,13 @@
 (deftest hierarchy-uses-active-relationship-properties-without-reference-rows
   (test-data/with-tenant-db
     {:run
-     (fn [connection]
-       (let [query     #(turso/query connection {:statement [%]})
-             reachable #(into #{} (map :ref) (query %))]
+     (fn [{:keys [connection query-count]}]
+       (let [query (fn [statement] (turso/query connection {:statement statement}))
+             reachable (fn [sql worktable]
+                         (test-data/with-query-budget query-count
+                           {:max-queries 1
+                            :run #(into #{} (map :ref)
+                                        (turso/query connection {:statement [sql] :worktable worktable}))}))]
          (turso/with-write-transaction! connection
            {:run
             (fn [transaction]
@@ -97,9 +101,13 @@
                               ["group-cycle" "team/group" "child" "team/member" "team/group" "parent" "team/member"]
                               ["member" "team/group" "child" "team/member" "id/user" "aya" ""]]]
                   (insert-link! execute! link))))})
-         (is (= #{"report" "folder" "root"} (reachable ancestors-sql)))
-         (is (= #{"aya"} (reachable members-sql)))
-         (is (empty? (query "SELECT target_ref FROM reference")))
+         (is (= #{"report" "folder" "root"} (reachable ancestors-sql "ancestors")))
+         (is (= #{"aya"} (reachable members-sql "subjects")))
+         (is (empty? (query ["SELECT target_ref FROM reference
+                              WHERE target_kind = 'resource' AND target_ref = json_array('example.com', 'report')
+                              UNION ALL
+                              SELECT target_ref FROM reference
+                              WHERE target_kind = 'principal' AND target_ref = json_array('example.com', 'aya')"])))
          (turso/with-write-transaction! connection
            {:run
             (fn [transaction]
@@ -109,22 +117,22 @@
                             VALUES ('folder-removed', 'folder-parent', 'later', 'revoke'),
                                    ('member-removed', 'member', 'later', 'revoke')"])
                 (execute! ["UPDATE relationship SET current_property_id = NULL WHERE id IN ('folder-parent', 'member')"])))})
-         (is (= #{"report" "folder"} (reachable ancestors-sql)))
-         (is (empty? (reachable members-sql)))
+         (is (= #{"report" "folder"} (reachable ancestors-sql "ancestors")))
+         (is (empty? (reachable members-sql "subjects")))
          (testing "revocation leaves both the grant and its tombstone attributable"
            (is (= [{:actor_ref "editor"}]
-                  (query "SELECT t.actor_ref FROM relationship_property p
+                  (query ["SELECT t.actor_ref FROM relationship_property p
                             JOIN \"transaction\" t ON t.id = p.created_by_transaction_id
-                           WHERE p.relationship_id = 'folder-parent'")))
+                           WHERE p.relationship_id = 'folder-parent'"])))
            (is (= [{:actor_ref "revoker"}]
-                  (query "SELECT t.actor_ref FROM relationship_tombstone p
+                  (query ["SELECT t.actor_ref FROM relationship_tombstone p
                             JOIN \"transaction\" t ON t.id = p.created_by_transaction_id
-                           WHERE p.relationship_id = 'folder-parent'"))))))}))
+                           WHERE p.relationship_id = 'folder-parent'"]))))))}))
 
 (deftest rejected-write-leaves-neither-state-nor-audit-entry
   (test-data/with-tenant-db
     {:run
-     (fn [connection]
+     (fn [{:keys [connection]}]
        (is (thrown? SQLException
                     (turso/with-write-transaction! connection
                       {:run
@@ -133,5 +141,5 @@
                            (execute! ["INSERT INTO \"transaction\" (id, created_at, actor_ref) VALUES ('put', 'now', 'editor')"])
                            (insert-model! execute! "model")
                            (execute! ["UPDATE authorization_model SET current_property_id = 'missing' WHERE id = 'model'"])))})))
-       (is (empty? (turso/query connection {:statement ["SELECT id FROM authorization_model"]})))
-       (is (empty? (turso/query connection {:statement ["SELECT id FROM \"transaction\""]}))))}))
+       (is (empty? (turso/query connection {:statement ["SELECT id FROM authorization_model WHERE id = ?" "model"]})))
+       (is (empty? (turso/query connection {:statement ["SELECT id FROM \"transaction\" WHERE id = ?" "put"]}))))}))
